@@ -1243,6 +1243,8 @@ tile_indices_water_still   : [..] s64;
 tile_indices_water_flowing : [..] s64;
 tile_indices_lava_still    : [..] s64;
 tile_indices_lava_flowing  : [..] s64;
+tile_indices_iron_ore      : [..] s64;
+tile_indices_to_draw_this_frame_iron_ore : [..] s64;
 
 tiles_to_draw_this_frame : [..] Tile;
 
@@ -1451,6 +1453,8 @@ initialize_round :: () {
         tile_ids_to_goblins.allocator         = temp;
         tile_ids_to_outposts.allocator        = temp;
         tile_ids_to_shamans.allocator         = temp;
+
+        tile_indices_to_draw_this_frame_iron_ore.allocator = temp;
     }
 
     // TODO: parametrize
@@ -4477,6 +4481,23 @@ update_and_draw_frame_round :: () {
                 // Add all entity lights together
                 BeginBlendMode(.BLEND_ADDITIVE);
 
+                    draw_tile_lights :: () {
+                        // Draw iron ore lights
+                        for tile_index: tile_indices_to_draw_this_frame_iron_ore {
+                            tile := context.tiles[tile_index];
+                            tile_rect   := get_world_rect_from_pos(tile.pos);
+                            tile_center := get_rect_center(tile_rect);
+
+                            // TODO: pulsating light
+                            radius := 50.0;
+
+                            draw_light_circle_gradient(tile_center, radius, PURPLE);
+                        }
+                    }
+                    DRAW_TILE_LIGHTS :: true;
+                    #if DRAW_TILE_LIGHTS then draw_tile_lights();
+
+                    // TODO: only do this for drawable entities
                     draw_entity_lights :: () {
                         for dwarf: dwarves {
                             center := Vector2.{
@@ -9683,12 +9704,15 @@ set_tile_as_type :: (tile_id: s32, as_type : TileType, grant_points: bool, grant
         };
 
         table_set(*context.tile_ids_to_index, tile_id, context.tiles.count);
+        tile_index = context.tiles.count;
         array_add(*context.tiles, new_tile);
     }
 
     tile := get_tile_by_id(tile_id);
     assert(tile != null);
 
+    // TODO: shouldn't this only happen if the tile doesn't already exist?
+    // 
     // Add tile index to chunk
     chunk := get_chunk_by_tile_id(tile.id);
     index_to_add := context.tiles.count - 1;
@@ -9703,12 +9727,21 @@ set_tile_as_type :: (tile_id: s32, as_type : TileType, grant_points: bool, grant
         assert(chunk_index_max < context.tiles.count);
     }
 
+    if #complete type_before_change == {
+        case .UNTOUCHED_DIRT;
+        case .CAVE;
+        case .MINED;
+        case .WALL;
+        case .OBSIDIAN;
+        case .HOLE;
+        case .IRON; {
+            array_unordered_remove_by_value(*tile_indices_iron_ore, tile_index);
+        }
+        case .TOUCHED_DIRT;
+    }
+
     if #complete as_type == {
         case .UNTOUCHED_DIRT; {
-            // tile_exists, tile_index := table_find(*context.tile_ids_to_index, tile_id);
-            // assert(tile_exists);
-            // array_unordered_remove_by_index(*context.tiles, tile_index);
-            // table_remove(*context.tile_ids_to_index, tile_id);
             update_trenches_if_necessary(tile_id);
         }
         case .CAVE; {
@@ -9752,7 +9785,9 @@ set_tile_as_type :: (tile_id: s32, as_type : TileType, grant_points: bool, grant
         }
         case .OBSIDIAN;
         case .HOLE;
-        case .IRON;
+        case .IRON; {
+            array_add(*tile_indices_iron_ore, tile_index);
+        }
         case .TOUCHED_DIRT;
     }
 }
@@ -10020,6 +10055,7 @@ get_steps_between_tiles :: (tile_id_a: s32, tile_id_b: s32) -> int {
 
 derive_things_to_draw :: () {
     array_reset(*tiles_to_draw_this_frame);
+    array_reset(*tile_indices_to_draw_this_frame_iron_ore);
     array_reset(*alerts_to_draw_this_frame);
     array_reset(*outposts_to_draw_this_frame);
     array_reset(*dwarves_to_draw_this_frame);
@@ -10029,33 +10065,23 @@ derive_things_to_draw :: () {
     array_reset(*particles_to_draw_this_frame);
 
     derive_tiles_to_draw_this_frame :: () {
-        DERIVE_TILES_A :: false;
+        for chunk: chunks {
+            window_rect := Rectangle.{
+                context.window_start.x,
+                context.window_start.y,
+                context.window_end.x - context.window_start.x,
+                context.window_end.y - context.window_start.y
+            };
 
-        #if DERIVE_TILES_A {
-            for tile: context.tiles {
-                pos := tile.pos;
+            if CheckCollisionRecs(chunk.rect, window_rect) {
+                // PERF: is this slow?
+                for tile_index: chunk.tile_indices {
+                    tile := context.tiles[tile_index];
 
-                if pos.x + TILEMAP_GENERAL_WORLD_WIDTH < context.window_start.x continue;
-                if pos.x - TILEMAP_GENERAL_WORLD_WIDTH > context.window_end.x continue;
-                
-                if pos.y - TILEMAP_GENERAL_WORLD_HEIGHT > context.window_end.y continue;
-                if pos.y + TILEMAP_GENERAL_WORLD_HEIGHT < context.window_start.y continue;
+                    array_add(*tiles_to_draw_this_frame, tile);
 
-                array_add(*tiles_to_draw_this_frame, tile);
-            }
-        } else {
-            for chunk: chunks {
-                window_rect := Rectangle.{
-                    context.window_start.x,
-                    context.window_start.y,
-                    context.window_end.x - context.window_start.x,
-                    context.window_end.y - context.window_start.y
-                };
-
-                if CheckCollisionRecs(chunk.rect, window_rect) {
-                    // PERF: is this slow?
-                    for tile_index: chunk.tile_indices {
-                        array_add(*tiles_to_draw_this_frame, context.tiles[tile_index]);
+                    if tile.type == .IRON {
+                        array_add(*tile_indices_to_draw_this_frame_iron_ore, tile_index);
                     }
                 }
             }
