@@ -247,6 +247,24 @@ PARTICLE_DAMAGE_STAR_SPRITE_SOURCE_ROW :: 1;
 PARTICLE_DAMAGE_STAR_SPRITE_SOURCE_COL :: 6;
 PARTICLE_DAMAGE_STAR_STARTING_SPEED    :: 50;
 
+IRON_ORE_CLOSE_SOURCE_COL :: 3;
+IRON_ORE_CLOSE_SOURCE_ROW :: 5;
+IRON_ORE_CLOSE_SOURCE_RECT :: Rectangle.{
+    IRON_ORE_CLOSE_SOURCE_COL * TILEMAP_GENERAL_TILE_WIDTH,
+    IRON_ORE_CLOSE_SOURCE_ROW * TILEMAP_GENERAL_TILE_HEIGHT,
+    TILEMAP_GENERAL_TILE_WIDTH,
+    TILEMAP_GENERAL_TILE_HEIGHT,
+};
+
+IRON_ORE_FAR_SOURCE_COL :: 4;
+IRON_ORE_FAR_SOURCE_ROW :: 5;
+IRON_ORE_FAR_SOURCE_RECT :: Rectangle.{
+    IRON_ORE_FAR_SOURCE_COL * TILEMAP_GENERAL_TILE_WIDTH,
+    IRON_ORE_FAR_SOURCE_ROW * TILEMAP_GENERAL_TILE_HEIGHT,
+    TILEMAP_GENERAL_TILE_WIDTH,
+    TILEMAP_GENERAL_TILE_HEIGHT,
+};
+
 PARTICLE_DAMAGE_TIME_TO_LIVE_MS :: 1500;
 
 LAVA_DAMAGE_PER_HIT :: 20;
@@ -295,7 +313,7 @@ TILE_WIDTH_F  :: cast(float32) TILEMAP_GENERAL_WORLD_WIDTH;
 TILE_HEIGHT_F :: cast(float32) TILEMAP_GENERAL_WORLD_HEIGHT;
 
 // TODO: don't hardcode this
-WORLD_WIDTH  :: WORLD_COLS_HUGE * TILE_WIDTH_F; 
+WORLD_WIDTH  :: WORLD_COLS_HUGE * TILE_WIDTH_F;
 WORLD_HEIGHT :: WORLD_ROWS_HUGE * TILE_HEIGHT_F; 
 
 CHUNK_SIZE_TILE_COUNT :: 32;
@@ -375,7 +393,6 @@ SoundEffectType :: enum {
 
 SOUND_EFFECT_TYPE_COUNT :: #run (cast(*Type_Info_Enum) type_info(SoundEffectType)).values.count;
 
-// TODO: #specified?
 SoundEffectTypeMaxCurrentlyPlaying :: enum {
     DIGGING       :: 3;
     SHAMAN_REVEAL :: 2;
@@ -1088,7 +1105,7 @@ Dwarf :: struct {
     state               : DwarfState;
     attack_cooldown_ms  : s32;
     tile_id_mining      : s32;
-    entity_id_attacking : s32; // TODO: is this right? feels overly specific
+    entity_id_attacking : s32;
     dwarf_type          : DwarfType;
     ignore_goblins_for  : int;
     is_moving_quickly   : bool;
@@ -4074,13 +4091,11 @@ update_and_draw_frame_round :: () {
                     
                     DRAW_TRENCHES :: true;
                     #if DRAW_TRENCHES draw_trenches :: () {
-                        trench_side_draw_calls: s32 = 0;
-
                         if is_lod_close() || is_lod_normal() {
                             for tile: tiles_to_draw_this_frame {
                                 if !does_tile_type_render_trenches(tile.type) continue;
 
-                                if tile.trench_directions_sides > 0 then draw_trench_sides(tile, *trench_side_draw_calls);
+                                if tile.trench_directions_sides > 0 then draw_trench_sides(tile);
                             }
 
                             for tile: tiles_to_draw_this_frame {
@@ -4098,25 +4113,41 @@ update_and_draw_frame_round :: () {
                     draw_tiles_top_layer :: () {
                         for tile: tiles_to_draw_this_frame {
                             tile_dest := get_world_rect_from_pos(tile.pos);
-                            
-                            if #complete tile.type == {
-                                case .UNTOUCHED_DIRT;
-                                case .TOUCHED_DIRT;
-                                case .MINED;
-                                case .CAVE;
-                                case .OBSIDIAN;
-                                case .HOLE; {
-                                    DrawTexturePro(tilemap_texture_general, TILEMAP_SOURCE_RECT_HOLE, tile_dest, Vector2.{0,0}, 0.0, WHITE);
-                                }
 
-                                case .WALL; {
-                                    DrawTexturePro(tilemap_texture_general, TILEMAP_SOURCE_RECT_WALL, tile_dest, Vector2.{0,0}, 0.0, WHITE);
-                                }
-
-                                case .IRON; {
-                                    DrawTexturePro(tilemap_texture_general, TILEMAP_SOURCE_RECT_IRON, tile_dest, Vector2.{0,0}, 0.0, WHITE);
+                            if is_lod_far() {
+                                if #complete tile.type == {
+                                    case .UNTOUCHED_DIRT;
+                                    case .TOUCHED_DIRT;
+                                    case .MINED;
+                                    case .CAVE;
+                                    case .OBSIDIAN;
+                                    case .HOLE; // TODO?
+                                    case .WALL; // TODO?
+                                    case .IRON; DrawTexturePro(tilemap_texture_general, IRON_ORE_FAR_SOURCE_RECT, tile_dest, Vector2.{0,0}, 0.0, WHITE);
                                 }
                             }
+                            // if is_lod_close() || is_lod_normal()
+                            else  {
+                                if #complete tile.type == {
+                                    case .UNTOUCHED_DIRT;
+                                    case .TOUCHED_DIRT;
+                                    case .MINED;
+                                    case .CAVE;
+                                    case .OBSIDIAN;
+                                    case .HOLE; {
+                                        DrawTexturePro(tilemap_texture_general, TILEMAP_SOURCE_RECT_HOLE, tile_dest, Vector2.{0,0}, 0.0, WHITE);
+                                    }
+
+                                    case .WALL; {
+                                        DrawTexturePro(tilemap_texture_general, TILEMAP_SOURCE_RECT_WALL, tile_dest, Vector2.{0,0}, 0.0, WHITE);
+                                    }
+
+                                    case .IRON; {
+                                        DrawTexturePro(tilemap_texture_general, IRON_ORE_CLOSE_SOURCE_RECT, tile_dest, Vector2.{0,0}, 0.0, WHITE);
+                                    }
+                                }
+                            }
+                             
                         }
                     }
                     draw_tiles_top_layer();
@@ -6055,7 +6086,7 @@ is_neighbor_obsidian :: (tile_id: s32, direction: Direction) -> bool {
     return is_neighbor_obsidian(tile, direction);
 }
 
-draw_trench_sides :: (tile: Tile, trench_side_draw_calls: *s32) {
+draw_trench_sides :: (tile: Tile) {
     dest   := get_world_rect_from_pos(tile.pos);
     rot    := 0.0;
     origin := Vector2.{ TILEMAP_GENERAL_TILE_WIDTH * 0.5, TILEMAP_GENERAL_TILE_HEIGHT * 0.5 };
@@ -6074,7 +6105,6 @@ draw_trench_sides :: (tile: Tile, trench_side_draw_calls: *s32) {
             tint = DARKGRAY;
         }
 
-        trench_side_draw_calls.* += 1;
         DrawTexturePro(tilemap_texture_general, TRENCH_SIDES_SOURCE, final_dest, origin, rot, tint);
     }
 
@@ -6093,7 +6123,6 @@ draw_trench_sides :: (tile: Tile, trench_side_draw_calls: *s32) {
             tint = WHITE;
         }
 
-        trench_side_draw_calls.* += 1;
         DrawTexturePro(tilemap_texture_general, TRENCH_SIDES_SOURCE, final_dest, origin, rot, tint);
     }
 
@@ -6112,7 +6141,6 @@ draw_trench_sides :: (tile: Tile, trench_side_draw_calls: *s32) {
             tint = WHITE;
         }
     
-        trench_side_draw_calls.* += 1;
         DrawTexturePro(tilemap_texture_general, TRENCH_SIDES_SOURCE, final_dest, origin, rot, tint);
     }
 
@@ -6131,7 +6159,6 @@ draw_trench_sides :: (tile: Tile, trench_side_draw_calls: *s32) {
             tint = WHITE;
         }
 
-        trench_side_draw_calls.* += 1;
         DrawTexturePro(tilemap_texture_general, TRENCH_SIDES_SOURCE, final_dest, origin, rot, tint);
     }
 }
