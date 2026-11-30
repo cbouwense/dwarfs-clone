@@ -2,7 +2,7 @@
 # In progress
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 
-- Lighting for minerals
+- Mineral particles
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 # Bugs
@@ -11,6 +11,8 @@
 - Dwarf warrior walk animation looks fucked up, frames seem mixed
 - Water doesn't spread immediately
 - Dwarf warriors do not aggro even though they're very close to shamans (and maybe goblins too?)
+- Dwarves still don't fully mine ores. Saw one that was mining a chunk of ore, and one there was a
+  gap between him and the rest of the ores of size 1 he moved on. 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 # Core gameplay
@@ -32,7 +34,6 @@
 - Tune cave spawns relative to home base
 - Camera restriction within world bounds
 - don't open outpost menus when hovering while onion skin is out
-- Different
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 #  Art

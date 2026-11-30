@@ -2269,7 +2269,7 @@ update_and_draw_frame_round :: () {
                                     found, selected_dwarf_index := table_find(*dwarf_id_to_index, context.game_state.selected_dwarf_id);
                                     assert(found);
 
-                                    particle := create_dwarf_selected_particle(dwarves[selected_dwarf_index].pos, dwarves[selected_dwarf_index].id);
+                                    particle := particle_create_dwarf_selected(dwarves[selected_dwarf_index].pos, dwarves[selected_dwarf_index].id);
                                     context.game_state.selected_dwarf_particle_id = particle.id;
 
                                     // Teleport dwarf to tile we are hovering over and keep it there
@@ -2374,7 +2374,7 @@ update_and_draw_frame_round :: () {
                                         );
                                         tile_pos := Vector2.{ tile_rect.x + TILEMAP_GENERAL_WORLD_WIDTH * 0.5, tile_rect.y };
 
-                                        create_gold_particle(tile_pos, -1 * gold_cost, false);
+                                        particle_create_gold_cost(tile_pos, -1 * gold_cost, false);
                                     }
                                 }
                             }
@@ -2397,7 +2397,7 @@ update_and_draw_frame_round :: () {
 
                                     // Debit the gold cost.
                                     if !context.metagame.debug_mode context.game_state.gold -= GOLD_COST_OUTPOST;
-                                    create_gold_particle(top_left_tile_pos_outpost, -1 * GOLD_COST_OUTPOST, false);
+                                    particle_create_gold_cost(top_left_tile_pos_outpost, -1 * GOLD_COST_OUTPOST, false);
  
                                     // Reset control mode.
                                     context.game_state.control_mode = .NORMAL;
@@ -2418,7 +2418,7 @@ update_and_draw_frame_round :: () {
 
                                     // Debit the gold cost.
                                     if !context.metagame.debug_mode context.game_state.gold -= GOLD_COST_DYNAMITE;
-                                    create_gold_particle(context.mouse_pos_in_world, -1 * GOLD_COST_DYNAMITE, false);
+                                    particle_create_gold_cost(context.mouse_pos_in_world, -1 * GOLD_COST_DYNAMITE, false);
 
                                     // Reset control mode.
                                     context.game_state.control_mode = .NORMAL;
@@ -2503,7 +2503,7 @@ update_and_draw_frame_round :: () {
 
                                     // Debit the gold cost.
                                     if !context.metagame.debug_mode then context.game_state.gold -= GOLD_COST_OBSIDIAN;
-                                    create_gold_particle(context.mouse_pos_in_world, -1 * GOLD_COST_OBSIDIAN, false);
+                                    particle_create_gold_cost(context.mouse_pos_in_world, -1 * GOLD_COST_OBSIDIAN, false);
                                 }
                             }
                         }
@@ -2526,7 +2526,7 @@ update_and_draw_frame_round :: () {
 
                                     // Debit the gold cost.
                                     if !context.metagame.debug_mode context.game_state.gold -= GOLD_COST_WALL;
-                                    create_gold_particle(context.mouse_pos_in_world, -1 * GOLD_COST_WALL, false);
+                                    particle_create_gold_cost(context.mouse_pos_in_world, -1 * GOLD_COST_WALL, false);
                                 }
                             }
                         }
@@ -2593,7 +2593,7 @@ update_and_draw_frame_round :: () {
                                     if dwarf.dwarf_type == .MINER && is_tile_treasure(dwarf_tile_id) {
                                         // Credit the gold.
                                         context.game_state.gold += GOLD_FROM_TREASURE;
-                                        create_gold_particle(dwarf_center, GOLD_FROM_TREASURE, true);
+                                        particle_create_gold_cost(dwarf_center, GOLD_FROM_TREASURE, true);
 
                                         // Remove the treasure
                                         tile := get_tile_by_id(dwarf_tile_id);
@@ -2642,7 +2642,7 @@ update_and_draw_frame_round :: () {
                                             detected := detected_goblin || detected_shaman;
                                             
                                             if detected {
-                                                create_dwarf_aggro_particle(dwarf.pos, dwarf.id);
+                                                particle_create_dwarf_aggro(dwarf.pos, dwarf.id);
 
                                                 dwarf.entity_id_attacking = ifx detected_goblin then goblin.id else shaman.id;
                                                 dwarf.direction = ifx detected_goblin then direction_of_goblin else direction_of_shaman;
@@ -2839,7 +2839,7 @@ update_and_draw_frame_round :: () {
                                                 direction_to_spawn_particles = .WEST;
                                             }
 
-                                            create_mine_chip_particles(dwarf_center, 5, direction_to_spawn_particles);
+                                            particle_create_mine_chip(dwarf_center, 5, direction_to_spawn_particles);
 
                                             try_to_play_sound(SoundEffectType.DIGGING, false);
 
@@ -2922,20 +2922,20 @@ update_and_draw_frame_round :: () {
                                                         entity.pos.x + TILEMAP_GENERAL_WORLD_WIDTH  * 0.5,
                                                         entity.pos.y + TILEMAP_GENERAL_WORLD_HEIGHT * 0.5,
                                                     };
-                                                    create_damage_particles(entity_center, damage, dwarf.direction);
+                                                    particle_create_damage(entity_center, damage, dwarf.direction);
 
                                                     entity.hp -= damage;
 
                                                     if entity.hp <= 0 {
                                                         if goblin_found then kill_goblin_by_id(entity.id);
                                                         if shaman_found {
-                                                            create_shaman_death_particles(entity.pos);
+                                                            particle_create_shaman_death(entity.pos);
                                                             kill_shaman_by_id(entity.id);
                                                         }
                                                         dwarf_transition_state(dwarf, .DECIDING);
                                                     }
                                                 } else {
-                                                    create_miss_particle(Vector2.{ entity.pos.x, entity.pos.y + TILEMAP_GENERAL_WORLD_HEIGHT * 0.5 });
+                                                    particle_create_miss_text(Vector2.{ entity.pos.x, entity.pos.y + TILEMAP_GENERAL_WORLD_HEIGHT * 0.5 });
                                                 }
                                             }
                                         } else {
@@ -3220,7 +3220,7 @@ update_and_draw_frame_round :: () {
                                                         entity.pos.x + TILEMAP_GENERAL_WORLD_WIDTH  * 0.5,
                                                         entity.pos.y + TILEMAP_GENERAL_WORLD_HEIGHT * 0.5,
                                                     };
-                                                    create_damage_particles(entity_center, GOBLIN_ATTACK_DAMAGE_PER_SWING, goblin.direction);
+                                                    particle_create_damage(entity_center, GOBLIN_ATTACK_DAMAGE_PER_SWING, goblin.direction);
 
                                                     entity.hp -= GOBLIN_ATTACK_DAMAGE_PER_SWING;
 
@@ -3232,7 +3232,7 @@ update_and_draw_frame_round :: () {
                                                         goblin.entity_id_attacking = 0;
                                                     }
                                                 } else {
-                                                    create_miss_particle(Vector2.{ entity.pos.x, entity.pos.y + TILEMAP_GENERAL_WORLD_HEIGHT * 0.5 });
+                                                    particle_create_miss_text(Vector2.{ entity.pos.x, entity.pos.y + TILEMAP_GENERAL_WORLD_HEIGHT * 0.5 });
                                                 }
                                             }
                                         }
@@ -3500,7 +3500,7 @@ update_and_draw_frame_round :: () {
                                             shaman_transition_state(shaman, .SUMMONING);
                                         }
                                     } else {
-                                        create_miss_particle(Vector2.{ dwarf_to_damage_1.pos.x, dwarf_to_damage_1.pos.y + TILEMAP_GENERAL_WORLD_HEIGHT * 0.5 });
+                                        particle_create_miss_text(Vector2.{ dwarf_to_damage_1.pos.x, dwarf_to_damage_1.pos.y + TILEMAP_GENERAL_WORLD_HEIGHT * 0.5 });
                                     }
                                 }
 
@@ -3517,7 +3517,7 @@ update_and_draw_frame_round :: () {
                                             dwarf_to_damage_2.pos.x + TILEMAP_GENERAL_WORLD_WIDTH  * 0.5,
                                             dwarf_to_damage_2.pos.y + TILEMAP_GENERAL_WORLD_HEIGHT * 0.5,
                                         };
-                                        create_damage_particles(entity_center, SHAMAN_ATTACK_DAMAGE_PER_SWING, shaman.direction);
+                                        particle_create_damage(entity_center, SHAMAN_ATTACK_DAMAGE_PER_SWING, shaman.direction);
 
                                         dwarf_to_damage_2.hp -= SHAMAN_ATTACK_DAMAGE_PER_SWING;
 
@@ -3527,7 +3527,7 @@ update_and_draw_frame_round :: () {
                                             shaman_transition_state(shaman, .SUMMONING);
                                         }
                                     } else {
-                                        create_miss_particle(Vector2.{ dwarf_to_damage_2.pos.x, dwarf_to_damage_2.pos.y + TILEMAP_GENERAL_WORLD_HEIGHT * 0.5 });
+                                        particle_create_miss_text(Vector2.{ dwarf_to_damage_2.pos.x, dwarf_to_damage_2.pos.y + TILEMAP_GENERAL_WORLD_HEIGHT * 0.5 });
                                     }
                                 }
 
@@ -4491,7 +4491,7 @@ update_and_draw_frame_round :: () {
                             // TODO: pulsating light
                             radius := 50.0;
 
-                            draw_light_circle_gradient(tile_center, radius, PURPLE);
+                            draw_light_circle_gradient(tile_center, radius, Color.{ PURPLE.r, PURPLE.g, PURPLE.b, 128 });
                         }
                     }
                     DRAW_TILE_LIGHTS :: true;
@@ -4796,13 +4796,13 @@ update_and_draw_frame_round :: () {
 
                             // Spawn the particles for the perimeter outline
                             for 0..199 {
-                                particle := create_cannon_perimeter_particle(angle_in_radians, orbital_center, RADIUS);
+                                particle := particle_create_cannon_perimeter(angle_in_radians, orbital_center, RADIUS);
                                 array_add(*outpost.cannon_perimeter_particle_ids, particle.id);
                                 angle_in_radians += ANGLE_NUDGE;
                             }
                             
                             // Spawn the particle that follows the mouse around
-                            mouse_particle := create_cannon_perimeter_particle_mouse();
+                            mouse_particle := particle_create_cannon_perimeter_mouse();
                             array_add(*outpost.cannon_perimeter_particle_ids, mouse_particle.id);
 
                             outpost.is_menu_open = false;
@@ -6752,7 +6752,7 @@ deal_with_nearby_enemies :: (dwarf: *Dwarf) -> DealWithNearbyEnemyResult {
         entity: *Entity = ifx detected_goblin then cast(*Entity) *goblin else cast(*Entity) *shaman;
         tile_ids_to_target := ifx detected_goblin then tile_ids_to_goblin_target else tile_ids_to_shaman_target;
 
-        create_dwarf_aggro_particle(dwarf.pos, dwarf.id);
+        particle_create_dwarf_aggro(dwarf.pos, dwarf.id);
 
         dwarf.entity_id_attacking = entity.id;
 
@@ -7424,7 +7424,7 @@ draw_path_cost_particle :: (pos: Vector2, amount: int) {
     draw_particle(particle);
 }
 
-create_cannon_perimeter_particle :: (orbital_angle: float, orbital_center: Vector2, orbital_radius: float) -> Particle {
+particle_create_cannon_perimeter :: (orbital_angle: float, orbital_center: Vector2, orbital_radius: float) -> Particle {
     particle_id := increment_then_read(*particle_id_counter);
 
     particle_sprite := ParticleSprite.{
@@ -7464,7 +7464,7 @@ create_cannon_perimeter_particle :: (orbital_angle: float, orbital_center: Vecto
     return particle;
 }
 
-create_cannon_perimeter_particle_mouse :: () -> Particle {
+particle_create_cannon_perimeter_mouse :: () -> Particle {
     particle_id := increment_then_read(*particle_id_counter);
 
     particle_sprite := ParticleSprite.{
@@ -7494,7 +7494,7 @@ create_cannon_perimeter_particle_mouse :: () -> Particle {
     return particle;
 }
 
-create_gold_particle :: (pos: Vector2, amount: int, is_positive_connotation: bool) -> Particle {
+particle_create_iron_twinkle :: (pos: Vector2, amount: int, is_positive_connotation: bool) -> Particle {
     particle_id := increment_then_read(*particle_id_counter);
 
     gold_particle_sprites : [..] ParticleSprite;
@@ -7529,7 +7529,42 @@ create_gold_particle :: (pos: Vector2, amount: int, is_positive_connotation: boo
     return particle;
 }
 
-create_dwarf_death_particles :: (pos: Vector2) {
+particle_create_gold_cost :: (pos: Vector2, amount: int, is_positive_connotation: bool) -> Particle {
+    particle_id := increment_then_read(*particle_id_counter);
+
+    gold_particle_sprites : [..] ParticleSprite;
+    
+    add_number_to_particle_sprites(*gold_particle_sprites, amount, is_positive_connotation);
+
+    coin_sprite := ParticleSprite.{
+        texture            = tilemap_texture_general,
+        texture_source_row = 0,
+        texture_source_col = 9,
+        tint               = WHITE,
+    };
+    array_add(*gold_particle_sprites, coin_sprite);
+
+    particle := Particle.{
+        id                = particle_id,
+        position          = pos,
+        velocity          = Vector2.{ 0.0, PARTICLE_FLOAT_SPEED },
+        size              = PARTICLE_SIZE_IN_WORLD,
+        fade              = true,
+        opacity           = 1,
+        sprites           = gold_particle_sprites,
+        auto_remove       = true,
+        time_left_ms      = PARTICLE_GOLD_TIME_TO_LIVE_MS,
+        time_left_max     = PARTICLE_GOLD_TIME_TO_LIVE_MS,
+        step_function     = steepstep,
+    };
+
+    table_set(*particle_id_to_index, particle_id, particles.count);
+    array_add(*particles, particle);
+
+    return particle;
+}
+
+particle_create_dwarf_death :: (pos: Vector2) {
     // Skull particle
     skull_particle_id  := increment_then_read(*particle_id_counter);
     
@@ -7656,7 +7691,7 @@ create_dwarf_death_particles :: (pos: Vector2) {
     array_add(*particles, poof_particle_4);
 }
 
-create_goblin_death_particle :: (pos: Vector2) -> Particle {
+particle_create_goblin_death :: (pos: Vector2) -> Particle {
     particle_id  := increment_then_read(*particle_id_counter);
 
     particle_sprite := ParticleSprite.{
@@ -7689,7 +7724,7 @@ create_goblin_death_particle :: (pos: Vector2) -> Particle {
     return particle;
 }
 
-create_shaman_death_particles :: (pos: Vector2) {
+particle_create_shaman_death :: (pos: Vector2) {
     // Skull particle
     skull_particle_id  := increment_then_read(*particle_id_counter);
     
@@ -7816,7 +7851,7 @@ create_shaman_death_particles :: (pos: Vector2) {
     array_add(*particles, poof_particle_4);
 }
 
-create_dwarf_aggro_particle :: (pos: Vector2, dwarf_id: s32) -> Particle {
+particle_create_dwarf_aggro :: (pos: Vector2, dwarf_id: s32) -> Particle {
     particle_id  := increment_then_read(*particle_id_counter);
 
     particle_sprite := ParticleSprite.{
@@ -7850,7 +7885,7 @@ create_dwarf_aggro_particle :: (pos: Vector2, dwarf_id: s32) -> Particle {
     return particle;
 }
 
-create_dwarf_selected_particle :: (pos: Vector2, dwarf_id: s32) -> Particle {
+particle_create_dwarf_selected :: (pos: Vector2, dwarf_id: s32) -> Particle {
     particle_id  := increment_then_read(*particle_id_counter);
 
     particle_sprite := ParticleSprite.{
@@ -7926,7 +7961,7 @@ add_number_to_particle_sprites :: (particle_sprites: * [..] ParticleSprite, numb
     }
 }
 
-create_damage_particles :: (pos: Vector2, amount: int, direction_stars_should_fly: Direction) {
+particle_create_damage :: (pos: Vector2, amount: int, direction_stars_should_fly: Direction) {
     // Damage text
     {
         particle_id  := increment_then_read(*particle_id_counter);
@@ -8091,7 +8126,7 @@ create_damage_particles :: (pos: Vector2, amount: int, direction_stars_should_fl
     }
 }
 
-create_mine_chip_particles :: (position: Vector2, amount: int, direction: Direction) {
+particle_create_mine_chip :: (position: Vector2, amount: int, direction: Direction) {
     for 1..amount {
         particle_id := increment_then_read(*particle_id_counter);
 
@@ -8182,7 +8217,7 @@ create_mine_chip_particles :: (position: Vector2, amount: int, direction: Direct
     }
 }
 
-create_miss_particle :: (pos: Vector2) {
+particle_create_miss_text :: (pos: Vector2) {
     particle_id  := increment_then_read(*particle_id_counter);
 
     particle_sprite_m := ParticleSprite.{
@@ -8333,7 +8368,7 @@ create_dwarf :: (pos: Vector2, dwarf_type: DwarfType, gold_cost: int = 0) -> Dwa
 
     if gold_cost > 0 {
         context.game_state.gold -= gold_cost;
-        create_gold_particle(dwarf.pos, -1 * gold_cost, false);
+        particle_create_gold_cost(dwarf.pos, -1 * gold_cost, false);
     }
 
     return dwarf;
@@ -8592,7 +8627,7 @@ kill_dwarf_by_index :: (dwarf_index: s64) {
     }
     table_remove(*dwarf_id_to_index, dwarf_being_killed_id);
 
-    create_dwarf_death_particles(dwarf_being_killed_pos);
+    particle_create_dwarf_death(dwarf_being_killed_pos);
 
     array_unordered_remove_by_index(*dwarves, dwarf_index);
 }
@@ -8614,7 +8649,7 @@ kill_goblin_by_index :: (goblin_index: s64) {
     }
     table_remove(*goblin_id_to_index, goblin_being_killed_id);
 
-    create_goblin_death_particle(goblin_being_killed_pos);
+    particle_create_goblin_death(goblin_being_killed_pos);
 
     array_unordered_remove_by_index(*goblins, goblin_index);
 }
@@ -9751,7 +9786,7 @@ set_tile_as_type :: (tile_id: s32, as_type : TileType, grant_points: bool, grant
             if tile_was_iron {
                 if grant_gold {
                     context.game_state.gold += GOLD_FROM_MINE_IRON;
-                    create_gold_particle(tile.pos, GOLD_FROM_MINE_IRON, true);
+                    particle_create_gold_cost(tile.pos, GOLD_FROM_MINE_IRON, true);
                 }
 
                 if grant_points then context.game_state.points += POINTS_FROM_MINE_IRON;
@@ -9760,7 +9795,7 @@ set_tile_as_type :: (tile_id: s32, as_type : TileType, grant_points: bool, grant
             if tile_was_dirt {
                 if grant_gold {
                     context.game_state.gold += GOLD_FROM_MINE_DIRT;
-                    create_gold_particle(tile.pos, GOLD_FROM_MINE_DIRT, true);
+                    particle_create_gold_cost(tile.pos, GOLD_FROM_MINE_DIRT, true);
                 }
 
                 if grant_points then context.game_state.points += POINTS_FROM_MINE_DIRT;
