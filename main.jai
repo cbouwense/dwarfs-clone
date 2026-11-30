@@ -25,6 +25,8 @@ window_height := 800;
 // Constants
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 
+IRON_TWINKLE_COOLDOWN_MS :: 5000;
+
 INCREMENT_Y :: 20;
 
 CAMERA_MOVE_SPEED_BASE :: 4;
@@ -213,6 +215,10 @@ GOBLIN_DROP_SHADOW_FAR_SOURCE_RECT :: Rectangle.{
 
 NUMBER_ONE_SOURCE_ROW :: 9;
 NUMBER_ONE_SOURCE_COL :: 0;
+
+PARTICLE_IRON_ORE_TWINKLE_TIME_TO_LIVE_MS   :: 1500;
+PARTICLE_IRON_ORE_TWINKLE_SPRITE_SOURCE_ROW :: 6;
+PARTICLE_IRON_ORE_TWINKLE_SPRITE_SOURCE_COL :: 3;
 
 PARTICLE_GOLD_TIME_TO_LIVE_MS   :: 1500;
 PARTICLE_GOLD_SPRITE_SOURCE_ROW :: 0;
@@ -1009,7 +1015,8 @@ Tile :: struct {
     trench_directions_corners_mostly_crust  : TrenchDirections;
     trench_directions_corners_mostly_dirt   : TrenchDirections;
     trench_directions_corners_special_crust : TrenchDirections;
-    trench_directions_dark : TrenchDirections;
+    trench_directions_dark                  : TrenchDirections;
+    iron_twinkle_cooldown_ms : int;
 }
 
 CaveType :: enum u8 {
@@ -3617,6 +3624,23 @@ update_and_draw_frame_round :: () {
                 #if UPDATE_LIQUID_TILES then update_liquid_tiles(should_spread_lava_this_frame);
 
                 update_iron :: () {
+                    // PERF: only visible iron
+                    if is_lod_close() {
+                        for tile_index: tile_indices_iron_ore {
+                            tile := *context.tiles[tile_index];
+                            if tile.iron_twinkle_cooldown_ms <= 0 {
+                                tile.iron_twinkle_cooldown_ms = IRON_TWINKLE_COOLDOWN_MS;
+                                particle_pos := Vector2.{
+                                    tile.pos.x + random_get_within_range(TILEMAP_GENERAL_WORLD_WIDTH * 0.25, TILEMAP_GENERAL_WORLD_WIDTH * 0.75),
+                                    tile.pos.y + random_get_within_range(TILEMAP_GENERAL_WORLD_HEIGHT * 0.25, TILEMAP_GENERAL_WORLD_HEIGHT * 0.75),
+                                };
+                                particle_create_iron_twinkle(particle_pos);
+                            } else {
+                                tile.iron_twinkle_cooldown_ms -= xx (context.dt_seconds * 1000);
+                            }
+                        }
+                    }
+
                     if context.game_state.controls_state_this_frame.add_iron {
                         iron_rect := get_tile_rect_that_pos_is_within(get_world_width(), get_world_height(), TILEMAP_GENERAL_WORLD_WIDTH, TILEMAP_GENERAL_WORLD_HEIGHT, context.mouse_pos_in_world);
                         tile_pos  := Vector2.{ iron_rect.x, iron_rect.y };
@@ -7494,33 +7518,30 @@ particle_create_cannon_perimeter_mouse :: () -> Particle {
     return particle;
 }
 
-particle_create_iron_twinkle :: (pos: Vector2, amount: int, is_positive_connotation: bool) -> Particle {
+particle_create_iron_twinkle :: (pos: Vector2) -> Particle {
     particle_id := increment_then_read(*particle_id_counter);
 
-    gold_particle_sprites : [..] ParticleSprite;
-    
-    add_number_to_particle_sprites(*gold_particle_sprites, amount, is_positive_connotation);
-
-    coin_sprite := ParticleSprite.{
+    particle_sprites_iron_twinkle : [..] ParticleSprite;
+    particle_sprite_iron_twinkle := ParticleSprite.{
         texture            = tilemap_texture_general,
-        texture_source_row = 0,
-        texture_source_col = 9,
+        texture_source_row = PARTICLE_IRON_ORE_TWINKLE_SPRITE_SOURCE_ROW,
+        texture_source_col = PARTICLE_IRON_ORE_TWINKLE_SPRITE_SOURCE_COL,
         tint               = WHITE,
     };
-    array_add(*gold_particle_sprites, coin_sprite);
+    array_add(*particle_sprites_iron_twinkle, particle_sprite_iron_twinkle);
 
     particle := Particle.{
-        id                = particle_id,
-        position          = pos,
-        velocity          = Vector2.{ 0.0, PARTICLE_FLOAT_SPEED },
-        size              = PARTICLE_SIZE_IN_WORLD,
-        fade              = true,
-        opacity           = 1,
-        sprites           = gold_particle_sprites,
-        auto_remove       = true,
-        time_left_ms      = PARTICLE_GOLD_TIME_TO_LIVE_MS,
-        time_left_max     = PARTICLE_GOLD_TIME_TO_LIVE_MS,
-        step_function     = steepstep,
+        id                  = particle_id,
+        position            = pos,
+        rotational_velocity = 10,
+        size                = PARTICLE_SIZE_IN_WORLD,
+        fade                = true,
+        opacity             = 1,
+        sprites             = particle_sprites_iron_twinkle,
+        auto_remove         = true,
+        time_left_ms        = PARTICLE_IRON_ORE_TWINKLE_TIME_TO_LIVE_MS,
+        time_left_max       = PARTICLE_IRON_ORE_TWINKLE_TIME_TO_LIVE_MS,
+        step_function       = steepstep,
     };
 
     table_set(*particle_id_to_index, particle_id, particles.count);
@@ -9736,6 +9757,7 @@ set_tile_as_type :: (tile_id: s32, as_type : TileType, grant_points: bool, grant
             trench_directions_corners_mostly_dirt   = 0,
             trench_directions_corners_special_crust = 0,
             trench_directions_dark = 0,
+            iron_twinkle_cooldown_ms = random_int_within_range(0, 5000),
         };
 
         table_set(*context.tile_ids_to_index, tile_id, context.tiles.count);
