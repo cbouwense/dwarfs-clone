@@ -135,6 +135,31 @@ SHAMAN_HIT_CHANCE :: 0.80; // TODO: will have to be based on level
 SHAMAN_SPAWN_ENABLED :: true;
 SHAMAN_STARTING_HP :: 1000;
 
+SPIDER_QUEEN_ANIMATION_REVEAL_START_FRAME       :: 63;
+SPIDER_QUEEN_ANIMATION_REVEAL_FRAME_COUNT       :: 9;
+SPIDER_QUEEN_ANIMATION_REVEAL_FRAME_DURATION_MS :: 100;
+SPIDER_QUEEN_ANIMATION_IDLE_START_FRAME       :: 1;
+SPIDER_QUEEN_ANIMATION_IDLE_FRAME_COUNT       :: 8;
+SPIDER_QUEEN_ANIMATION_IDLE_FRAME_DURATION_MS :: 100;
+SPIDER_QUEEN_ANIMATION_ATTACK_UP_START_FRAME       :: 19;
+SPIDER_QUEEN_ANIMATION_ATTACK_UP_FRAME_COUNT       :: 8;
+SPIDER_QUEEN_ANIMATION_ATTACK_UP_FRAME_DURATION_MS :: 100;
+SPIDER_QUEEN_ANIMATION_ATTACK_UP_FRAME_ACTION      :: 23;
+SPIDER_QUEEN_ANIMATION_ATTACK_SIDE_START_FRAME       :: 37;
+SPIDER_QUEEN_ANIMATION_ATTACK_SIDE_FRAME_COUNT       :: 8;
+SPIDER_QUEEN_ANIMATION_ATTACK_SIDE_FRAME_DURATION_MS :: 100;
+SPIDER_QUEEN_ANIMATION_ATTACK_SIDE_FRAME_ACTION      :: 41;
+SPIDER_QUEEN_ANIMATION_ATTACK_DOWN_START_FRAME       :: 28;
+SPIDER_QUEEN_ANIMATION_ATTACK_DOWN_FRAME_COUNT       :: 8;
+SPIDER_QUEEN_ANIMATION_ATTACK_DOWN_FRAME_DURATION_MS :: 100;
+SPIDER_QUEEN_ANIMATION_ATTACK_DOWN_FRAME_ACTION      :: 32;
+
+SPIDER_QUEEN_ATTACK_COOLDOWN_MS :: 2000;
+SPIDER_QUEEN_ATTACK_DAMAGE_PER_SWING :: 75;
+SPIDER_QUEEN_HIT_CHANCE :: 0.80; // TODO: will have to be based on level
+SPIDER_QUEEN_SPAWN_ENABLED :: true;
+SPIDER_QUEEN_STARTING_HP :: 3000;
+
 GOBLIN_MOVE_SPEED :: 20;
 GOBLIN_ATTACK_COOLDOWN_MS :: 1000;
 GOBLIN_ATTACK_DAMAGE_PER_SWING :: 25;
@@ -231,6 +256,10 @@ PARTICLE_DWARF_DEATH_SPRITE_SOURCE_COL :: 8;
 PARTICLE_SHAMAN_DEATH_TIME_TO_LIVE_MS   :: 3000;
 PARTICLE_SHAMAN_DEATH_SPRITE_SOURCE_ROW :: 4;
 PARTICLE_SHAMAN_DEATH_SPRITE_SOURCE_COL :: 2;
+
+PARTICLE_SPIDER_QUEEN_DEATH_TIME_TO_LIVE_MS   :: 3000;
+PARTICLE_SPIDER_QUEEN_DEATH_SPRITE_SOURCE_ROW :: 4;
+PARTICLE_SPIDER_QUEEN_DEATH_SPRITE_SOURCE_COL :: 3;
 
 PARTICLE_ENTITY_DEATH_POOF_TIME_TO_LIVE_MS :: 3000;
 PARTICLE_ENTITY_DEATH_POOF_SPRITE_SOURCE_ROW :: 4;
@@ -393,15 +422,18 @@ Level :: enum {
 }
 
 SoundEffectType :: enum {
-    DIGGING       :: 0;
-    SHAMAN_REVEAL :: 1;
+    DIGGING             :: 0;
+    SHAMAN_REVEAL       :: 1;
+    SPIDER_QUEEN_REVEAL :: 2;
 }
 
 SOUND_EFFECT_TYPE_COUNT :: #run (cast(*Type_Info_Enum) type_info(SoundEffectType)).values.count;
 
+// TODO: I feel like an enum isn't great for this because we may want multiple keys of the same value...
 SoundEffectTypeMaxCurrentlyPlaying :: enum {
     DIGGING       :: 3;
     SHAMAN_REVEAL :: 2;
+    SPIDER_QUEEN_REVEAL :: 1;
 }
 
 SoundEffect :: struct {
@@ -792,6 +824,16 @@ SHAMAN_SCALE_Y                :: SHAMAN_SCALE_FACTOR * TILEMAP_SHAMAN_TILE_HEIGH
 TILEMAP_SHAMAN_WORLD_WIDTH    :: TILEMAP_GENERAL_WORLD_WIDTH  * SHAMAN_SCALE_X;
 TILEMAP_SHAMAN_WORLD_HEIGHT   :: TILEMAP_GENERAL_WORLD_HEIGHT * SHAMAN_SCALE_Y;
 
+TILEMAP_SPIDER_QUEEN_TILE_WIDTH     :: 128;
+TILEMAP_SPIDER_QUEEN_TILE_HEIGHT    :: 128;
+TILEMAP_SPIDER_QUEEN_TILE_PADDING_X :: 0;
+TILEMAP_SPIDER_QUEEN_TILE_PADDING_Y :: 8;
+SPIDER_QUEEN_SCALE_FACTOR           :: 2;
+SPIDER_QUEEN_SCALE_X                :: SPIDER_QUEEN_SCALE_FACTOR * TILEMAP_SPIDER_QUEEN_TILE_WIDTH  / TILEMAP_GENERAL_TILE_WIDTH;
+SPIDER_QUEEN_SCALE_Y                :: SPIDER_QUEEN_SCALE_FACTOR * TILEMAP_SPIDER_QUEEN_TILE_HEIGHT / TILEMAP_GENERAL_TILE_HEIGHT;
+TILEMAP_SPIDER_QUEEN_WORLD_WIDTH    :: TILEMAP_GENERAL_WORLD_WIDTH  * SPIDER_QUEEN_SCALE_X;
+TILEMAP_SPIDER_QUEEN_WORLD_HEIGHT   :: TILEMAP_GENERAL_WORLD_HEIGHT * SPIDER_QUEEN_SCALE_Y;
+
 PARTICLE_TEXT_SIZE :: 20;
 
 tilemap_texture_general : Texture;
@@ -803,6 +845,7 @@ dwarf_miner_texture     : Texture;
 dwarf_warrior_texture   : Texture;
 goblin_texture          : Texture;
 shaman_texture          : Texture;
+spider_queen_texture    : Texture;
 
 init_textures :: () {
     // TODO: have just one big happy atlas, maybe?
@@ -815,6 +858,7 @@ init_textures :: () {
     dwarf_warrior_texture   = LoadTexture("data/dwarf-warrior.png");
     goblin_texture          = LoadTexture("data/goblin.png");
     shaman_texture          = LoadTexture("data/shaman.png");
+    spider_queen_texture    = LoadTexture("data/spider-queen.png");
 
     world_render_texture    = LoadRenderTexture(GetScreenWidth(), GetScreenHeight());
     lightmap_render_texture = LoadRenderTexture(GetScreenWidth(), GetScreenHeight());
@@ -865,6 +909,7 @@ MUSIC_VINDKALDR_AMBIENT_I_THE_FAIRY_THAT_DISAPPEARED_FILE_PATH :: "C:\\bin\\Vind
 
 SOUND_DIGGING_FILE_PATH :: ".\\data\\digging.wav";
 SOUND_SHAMAN_REVEAL_FILE_PATH :: ".\\data\\shaman_reveal.wav";
+SOUND_SPIDER_QUEEN_REVEAL_FILE_PATH :: ".\\data\\spider_queen_reveal.wav";
 
 PLAY_MUSIC :: false;
 
@@ -1177,6 +1222,33 @@ Shaman :: struct {
     tile_id_to_spawn_plague_on : s32;
 }
 
+SpiderQueenAnimation :: enum {
+    REVEAL      :: 0;
+    IDLE        :: 1;
+    ATTACK_UP   :: 2;
+    ATTACK_SIDE :: 3;
+    ATTACK_DOWN :: 4;
+    // TODO: summon spiders?
+};
+
+SpiderQueenState :: enum {
+    REVEALING :: 0;
+    IDLE      :: 1;
+    ATTACKING :: 2;
+}
+
+SpiderQueen :: struct {
+    #as using entity: Entity;
+    type = SpiderQueen;
+
+    using move: Moveable;
+    using anim: Animated;
+
+    state              : SpiderQueenState;
+    attack_cooldown_ms : s32;
+    summon_cooldown_ms : s32;
+}
+
 // EntityKind :: 
 // Looking for the definition of EntityKind? It's generated from this.
 // Keep in mind that this line has to be below all subclasses of Entity.
@@ -1276,6 +1348,10 @@ shamans : [..] Shaman;
 shaman_id_to_index : Table(s32, s64);
 shamans_to_draw_this_frame : [..] Shaman;
 
+spider_queens : [..] SpiderQueen;
+spider_queen_id_to_index : Table(s32, s64);
+spider_queens_to_draw_this_frame : [..] SpiderQueen;
+
 particles : [..] Particle;
 particle_id_to_index : Table(s32, s64);
 particles_to_draw_this_frame : [..] Particle;     
@@ -1286,10 +1362,11 @@ path_being_traced_2 : Path;
 paths : [..] Path;
 paths_to_draw_this_frame : [..] Path;
 
-tile_ids_to_dwarfs   : Table(s32, *Dwarf);
-tile_ids_to_goblins  : Table(s32, *Goblin);
-tile_ids_to_outposts : Table(s32, *Outpost);
-tile_ids_to_shamans  : Table(s32, *Shaman);
+tile_ids_to_dwarfs        : Table(s32, *Dwarf);
+tile_ids_to_goblins       : Table(s32, *Goblin);
+tile_ids_to_outposts      : Table(s32, *Outpost);
+tile_ids_to_shamans       : Table(s32, *Shaman);
+tile_ids_to_spider_queens : Table(s32, *SpiderQueen);
 
 alerts             : [..] Alert;
 alerts_to_draw_this_frame : [..] Alert;
@@ -1304,6 +1381,7 @@ music_vindkaldr_ambient_i_the_fairy_that_disappeared: Music;
 
 sound_digging: Sound;
 sound_shaman_reveal: Sound;
+sound_spider_queen_reveal: Sound;
 
 world_render_texture: RenderTexture2D;
 lightmap_render_texture: RenderTexture2D;
@@ -1341,6 +1419,11 @@ main :: () {
     sounds[SoundEffectType.SHAMAN_REVEAL] = sound_shaman_reveal;
     sound_effect_currently_playing_counts[SoundEffectType.SHAMAN_REVEAL] = 0;
     sound_effect_maximums[SoundEffectType.SHAMAN_REVEAL] = xx SoundEffectTypeMaxCurrentlyPlaying.SHAMAN_REVEAL;
+
+    sound_spider_queen_reveal = LoadSound(SOUND_SPIDER_QUEEN_REVEAL_FILE_PATH);
+    sounds[SoundEffectType.SPIDER_QUEEN_REVEAL] = sound_spider_queen_reveal;
+    sound_effect_currently_playing_counts[SoundEffectType.SPIDER_QUEEN_REVEAL] = 0;
+    sound_effect_maximums[SoundEffectType.SPIDER_QUEEN_REVEAL] = xx SoundEffectTypeMaxCurrentlyPlaying.SPIDER_QUEEN_REVEAL;
 
     // HideCursor(); // TODO: render a custom one from a texture.
     SetTargetFPS(144);
@@ -1460,6 +1543,7 @@ initialize_round :: () {
         tile_ids_to_goblins.allocator         = temp;
         tile_ids_to_outposts.allocator        = temp;
         tile_ids_to_shamans.allocator         = temp;
+        tile_ids_to_spider_queens.allocator         = temp;
 
         tile_indices_to_draw_this_frame_iron_ore.allocator = temp;
     }
@@ -1803,6 +1887,7 @@ update_and_draw_frame_round :: () {
     table_reset(*tile_ids_to_goblins);
     table_reset(*tile_ids_to_outposts);
     table_reset(*tile_ids_to_shamans);
+    table_reset(*tile_ids_to_spider_queens);
     reset_temporary_storage();
 
     DT_MULTIPLIER_FAST_FORWARD :: 5;
@@ -1863,6 +1948,15 @@ update_and_draw_frame_round :: () {
             table_set(*tile_ids_to_shamans, xx (shaman_tile_id + 0 * context.world_cols + 1), shaman);
             table_set(*tile_ids_to_shamans, xx (shaman_tile_id + 1 * context.world_cols + 0), shaman);
             table_set(*tile_ids_to_shamans, xx (shaman_tile_id + 1 * context.world_cols + 1), shaman);
+        }
+
+        // PERF: caching this might not even be faster
+        for * spider_queen: spider_queens {
+            spider_queen_tile_id := get_entity_canonical_tile_id(spider_queen);
+            table_set(*tile_ids_to_spider_queens, xx (spider_queen_tile_id + 0 * context.world_cols + 0), spider_queen);
+            table_set(*tile_ids_to_spider_queens, xx (spider_queen_tile_id + 0 * context.world_cols + 1), spider_queen);
+            table_set(*tile_ids_to_spider_queens, xx (spider_queen_tile_id + 1 * context.world_cols + 0), spider_queen);
+            table_set(*tile_ids_to_spider_queens, xx (spider_queen_tile_id + 1 * context.world_cols + 1), spider_queen);
         }
     }
 
@@ -2646,15 +2740,28 @@ update_and_draw_frame_round :: () {
                                         if dwarf.ignore_goblins_for == 0 {
                                             detected_goblin, goblin, direction_of_goblin := detect_neighbor_cardinal(dwarf_tile_id, Goblin);
                                             detected_shaman, shaman, direction_of_shaman := detect_neighbor_cardinal(dwarf_tile_id, Shaman);
-                                            detected := detected_goblin || detected_shaman;
+                                            detected_spider_queen, spider_queen, direction_of_spider_queen := detect_neighbor_cardinal(dwarf_tile_id, SpiderQueen);
+                                            detected := detected_goblin || detected_shaman || detected_spider_queen;
                                             
                                             if detected {
+                                                if detected_goblin {
+                                                    dwarf.entity_id_attacking = goblin.id;
+                                                    dwarf.direction = direction_of_goblin;
+                                                }
+                                                else if detected_shaman {
+                                                    dwarf.entity_id_attacking = shaman.id;
+                                                    dwarf.direction = direction_of_shaman;
+                                                }
+                                                else if detected_spider_queen {
+                                                    dwarf.entity_id_attacking = spider_queen.id;
+                                                    dwarf.direction = direction_of_spider_queen;
+                                                }
+                                                else {
+                                                    assert_soft(false, "Dwarf % thought it detected an enemy entity, but actually didn't?", dwarf.id);
+                                                }
+
                                                 particle_create_dwarf_aggro(dwarf.pos, dwarf.id);
-
-                                                dwarf.entity_id_attacking = ifx detected_goblin then goblin.id else shaman.id;
-                                                dwarf.direction = ifx detected_goblin then direction_of_goblin else direction_of_shaman;
                                                 dwarf_transition_state(dwarf, .ATTACKING);
-
                                                 is_dwarf_done_deciding = true;
                                             }
                                         } else {
@@ -2903,12 +3010,16 @@ update_and_draw_frame_round :: () {
                                     // Make sure the entity is still alive, it's possible that other dwarves have killed it this frame.
                                     goblin_found, goblin_index := table_find(*goblin_id_to_index, dwarf.entity_id_attacking);
                                     shaman_found, shaman_index := table_find(*shaman_id_to_index, dwarf.entity_id_attacking);
-                                    found := goblin_found || shaman_found;
+                                    spider_queen_found, spider_queen_index := table_find(*spider_queen_id_to_index, dwarf.entity_id_attacking);
+                                    found := goblin_found || shaman_found || spider_queen_found;
 
                                     if found {
-                                        entity : *Entity = ifx goblin_found
-                                            then cast(*Entity) *(goblins[goblin_index])
-                                            else cast(*Entity) *(shamans[shaman_index]);
+                                        // TODO: extract this
+                                        entity : *Entity;
+                                        if goblin_found then entity = cast(*Entity) *(goblins[goblin_index]);
+                                        else if shaman_found then entity = cast(*Entity) *(shamans[shaman_index]);
+                                        else if spider_queen_found then entity = cast(*Entity) *(spider_queens[spider_queen_index]);
+                                        else assert_soft(false, "Dwarf % thought it detected an enemy, but actually didn't?", dwarf.id);
 
                                         entity_canonical_tile_id := get_entity_canonical_tile_id(entity);
                                         entity_tile_ids := get_entity_tile_ids(entity);
@@ -2935,9 +3046,13 @@ update_and_draw_frame_round :: () {
 
                                                     if entity.hp <= 0 {
                                                         if goblin_found then kill_goblin_by_id(entity.id);
-                                                        if shaman_found {
+                                                        else if shaman_found {
                                                             particle_create_shaman_death(entity.pos);
                                                             kill_shaman_by_id(entity.id);
+                                                        }
+                                                        else if spider_queen_found {
+                                                            particle_create_spider_queen_death(entity.pos);
+                                                            kill_spider_queen_by_id(entity.id);
                                                         }
                                                         dwarf_transition_state(dwarf, .DECIDING);
                                                     }
@@ -3550,6 +3665,205 @@ update_and_draw_frame_round :: () {
                     }
                 }
                 update_shamans();
+
+                // Update spider_queens
+                update_spider_queens :: () {
+                    for *spider_queen: spider_queens {
+                        spider_queen_tile_id := get_tile_id_by_pos(spider_queen.pos);
+
+                        // TODO: extract this
+                        //
+                        // Regardless of state, if there are dwarves neighboring you, turn and attack them,
+                        // with the one exception of revealing.
+                        if spider_queen.state != .REVEALING {
+                            // TODO: check if these are right
+                            tile_id_deltas_to_check_for_dwarves_relative_to_spider_queen_tile := Vector2.[
+                                // NORTH
+                                Vector2.{  0, xx (-1 * context.world_cols) },
+                                Vector2.{  1, xx (-1 * context.world_cols) },
+                                // SOUTH
+                                Vector2.{  1, xx ( 2 * context.world_cols) },
+                                Vector2.{  0, xx ( 2 * context.world_cols) },
+                                // EAST
+                                Vector2.{  2, xx ( 0 * context.world_cols) },
+                                Vector2.{  2, xx ( 1 * context.world_cols) },
+                                // WEST
+                                Vector2.{ -1, xx ( 0 * context.world_cols) },
+                                Vector2.{ -1, xx ( 1 * context.world_cols) },
+                            ];
+
+                            found_dwarves_to_attack := false;
+
+                            for tile_id_deltas_to_check_for_dwarves_relative_to_spider_queen_tile {
+                                neighbor_tile_id := spider_queen_tile_id + cast(s32) it.x + cast(s32) it.y;
+                                neighbor_has_dwarf := table_find(*tile_ids_to_dwarfs, neighbor_tile_id);
+                                if neighbor_has_dwarf {
+                                    found_dwarves_to_attack = true;
+
+                                    if it_index == 0 || it_index == 1 then spider_queen.direction = .NORTH;
+                                    if it_index == 2 || it_index == 3 then spider_queen.direction = .SOUTH;
+                                    if it_index == 4 || it_index == 5 then spider_queen.direction = .EAST;
+                                    if it_index == 6 || it_index == 7 then spider_queen.direction = .WEST;
+
+                                    spider_queen_transition_state(spider_queen, .ATTACKING);
+                                }
+                            }
+                        }
+
+                        if #complete spider_queen.state == {
+                            case .ATTACKING; {
+                                if spider_queen.attack_cooldown_ms > 0 {
+                                    spider_queen.attack_cooldown_ms -= xx (context.dt_seconds * 1000);
+                                } else {
+                                    spider_queen.attack_cooldown_ms = SPIDER_QUEEN_ATTACK_COOLDOWN_MS;
+                                    spider_queen_set_attack_animation_based_on_direction(spider_queen);
+                                }
+                            }
+                            // case .SUMMONING; {
+                            //     if spider_queen.summon_cooldown_ms > 0 {
+                            //         spider_queen.summon_cooldown_ms -= xx (context.dt_seconds * 1000);
+                            //     } else {
+                            //         spider_queen.summon_cooldown_ms = SPIDER_QUEEN_SUMMON_COOLDOWN_MS;
+
+                            //         available_tile_ids := get_available_tiles_for_plague(spider_queen_tile_id, 10);
+                            //         if available_tile_ids.count > 0 {
+                            //             random_index := random_int_within_range(0, available_tile_ids.count - 1);
+                            //             spider_queen.tile_id_to_spawn_plague_on = available_tile_ids[random_index];
+                            //             entity_set_active_animation(spider_queen, xx SpiderQueenAnimation.SUMMON);
+                            //         }
+                            //     }
+                            // }
+
+                            case .REVEALING;
+                            case .IDLE;
+                        } 
+
+                        // TODO: maintain active animation index so we don't need to search for it
+                        //
+                        // Update animations
+                        for *anim: spider_queen.animations {
+                            if !anim.active continue;
+
+                            tile_id_to_damage_1: s32;
+                            tile_id_to_damage_2: s32;
+
+                            animation_will_play_last_frame_this_frame := sprite_update(anim, context.dt_seconds);
+
+                            if it_index == xx SpiderQueenAnimation.REVEAL {
+                                if animation_will_play_last_frame_this_frame {
+                                    spider_queen_transition_state(spider_queen, .REVEALING);
+                                    entity_set_active_animation(spider_queen, xx SpiderQueenAnimation.IDLE);
+                                }
+                            }
+                            // else if it_index == xx SpiderQueenAnimation.SUMMON {
+                            //     if sprite_animation_get_current_frame(anim) == SPIDER_QUEEN_ANIMATION_SUMMON_FRAME_ACTION && !spider_queen.did_anim_action {
+                            //         spider_queen.did_anim_action = true;
+                            //         tile_pos_to_spawn_plague_on := get_tile_pos_by_id(spider_queen.tile_id_to_spawn_plague_on);
+                            //         create_goblin(tile_pos_to_spawn_plague_on);
+                            //     }
+
+                            //     if animation_will_play_last_frame_this_frame {
+                            //         entity_set_active_animation(spider_queen, xx SpiderQueenAnimation.IDLE);
+                            //     }
+                            // }
+                            else if it_index == xx SpiderQueenAnimation.ATTACK_UP {
+                                if sprite_animation_get_current_frame(anim) == SPIDER_QUEEN_ANIMATION_ATTACK_UP_FRAME_ACTION && !spider_queen.did_anim_action {
+                                    spider_queen.did_anim_action = true;
+                                    tile_id_to_damage_1 = spider_queen_tile_id - cast(s32) context.world_cols;
+                                    tile_id_to_damage_2 = tile_id_to_damage_1 + 1;
+                                }
+                            }
+                            else if it_index == xx SpiderQueenAnimation.ATTACK_SIDE {
+                                if spider_queen.direction == {
+                                    case .EAST;
+                                        if sprite_animation_get_current_frame(anim) == SPIDER_QUEEN_ANIMATION_ATTACK_SIDE_FRAME_ACTION && !spider_queen.did_anim_action {
+                                            spider_queen.did_anim_action = true;
+                                            tile_id_to_damage_1 = spider_queen_tile_id + 2;
+                                            tile_id_to_damage_2 = tile_id_to_damage_1 + cast(s32) context.world_cols;
+                                        }
+                                        
+                                    case .WEST;
+                                        if sprite_animation_get_current_frame(anim) == SPIDER_QUEEN_ANIMATION_ATTACK_SIDE_FRAME_ACTION && !spider_queen.did_anim_action {
+                                            spider_queen.did_anim_action = true;
+                                            tile_id_to_damage_1 = spider_queen_tile_id - 1;
+                                            tile_id_to_damage_2 = tile_id_to_damage_1 + cast(s32) context.world_cols;
+                                        }
+                                }
+                            }
+                            else if it_index == xx SpiderQueenAnimation.ATTACK_DOWN {
+                                if sprite_animation_get_current_frame(anim) == SPIDER_QUEEN_ANIMATION_ATTACK_DOWN_FRAME_ACTION && !spider_queen.did_anim_action {
+                                    spider_queen.did_anim_action = true;
+                                    tile_id_to_damage_1 = spider_queen_tile_id + cast(s32) (2 * context.world_cols);
+                                    tile_id_to_damage_2 = tile_id_to_damage_1 + 1;
+                                }
+                            }
+
+                            if it_index == xx SpiderQueenAnimation.ATTACK_UP || it_index == xx SpiderQueenAnimation.ATTACK_DOWN || it_index == xx SpiderQueenAnimation.ATTACK_SIDE {
+                                dwarf_to_damage_1_found, dwarf_to_damage_1 := table_find(*tile_ids_to_dwarfs, tile_id_to_damage_1);
+                                dwarf_to_damage_2_found, dwarf_to_damage_2 := table_find(*tile_ids_to_dwarfs, tile_id_to_damage_2);
+
+                                // TODO: function
+                                if dwarf_to_damage_1_found {
+                                    // Hit check
+                                    rng := random_get_within_range(0, 1);
+                                    swing_connected := rng <= SPIDER_QUEEN_HIT_CHANCE;
+
+                                    if swing_connected {
+                                        target_entity_canonical_tile_id := get_entity_canonical_tile_id(dwarf_to_damage_1);
+
+                                        // TODO: damage particles
+
+                                        dwarf_to_damage_1.hp -= SPIDER_QUEEN_ATTACK_DAMAGE_PER_SWING;
+
+                                        if dwarf_to_damage_1.hp <= 0 {
+                                            kill_dwarf_by_id(dwarf_to_damage_1.id);
+
+                                            // spider_queen_transition_state(spider_queen, .SUMMONING);
+                                        }
+                                    } else {
+                                        particle_create_miss_text(Vector2.{ dwarf_to_damage_1.pos.x, dwarf_to_damage_1.pos.y + TILEMAP_GENERAL_WORLD_HEIGHT * 0.5 });
+                                    }
+                                }
+
+                                // TODO: function
+                                if dwarf_to_damage_2_found {
+                                    // Hit check
+                                    rng := random_get_within_range(0, 1);
+                                    swing_connected := rng <= SPIDER_QUEEN_HIT_CHANCE;
+
+                                    if swing_connected {
+                                        target_entity_canonical_tile_id := get_entity_canonical_tile_id(dwarf_to_damage_2);
+
+                                        entity_center := Vector2.{
+                                            dwarf_to_damage_2.pos.x + TILEMAP_GENERAL_WORLD_WIDTH  * 0.5,
+                                            dwarf_to_damage_2.pos.y + TILEMAP_GENERAL_WORLD_HEIGHT * 0.5,
+                                        };
+                                        particle_create_damage(entity_center, SPIDER_QUEEN_ATTACK_DAMAGE_PER_SWING, spider_queen.direction);
+
+                                        dwarf_to_damage_2.hp -= SPIDER_QUEEN_ATTACK_DAMAGE_PER_SWING;
+
+                                        if dwarf_to_damage_2.hp <= 0 {
+                                            kill_dwarf_by_id(dwarf_to_damage_2.id);
+
+                                            // spider_queen_transition_state(spider_queen, .SUMMONING);
+                                        }
+                                    } else {
+                                        particle_create_miss_text(Vector2.{ dwarf_to_damage_2.pos.x, dwarf_to_damage_2.pos.y + TILEMAP_GENERAL_WORLD_HEIGHT * 0.5 });
+                                    }
+                                }
+
+                                if animation_will_play_last_frame_this_frame {
+                                    entity_set_active_animation(spider_queen, xx SpiderQueenAnimation.IDLE);
+                                }
+                            }
+
+                            if animation_will_play_last_frame_this_frame {
+                                spider_queen.did_anim_action = false;
+                            }
+                        }
+                    }
+                }
+                update_spider_queens();
 
                 // Update liquid timers
                 should_spread_lava_this_frame := context.game_state.lava_flow_cooldown_ms <= 0;
@@ -4341,7 +4655,7 @@ update_and_draw_frame_round :: () {
                 }
                 draw_goblins();
 
-                // Draw goblins
+                // Draw shamans
                 draw_shamans :: () {
                     for shaman: shamans_to_draw_this_frame {
                         found := false;
@@ -4404,6 +4718,69 @@ update_and_draw_frame_round :: () {
                 }
                 draw_shamans();
 
+                // Draw spider queens
+                draw_spider_queens :: () {
+                    for spider_queen: spider_queens_to_draw_this_frame {
+                        found := false;
+                        for anim: spider_queen.animations {
+                            if !anim.active continue;
+                            found = true;
+
+                            sprite_dest := Vector2.{
+                                spider_queen.pos.x - 2 * TILEMAP_SPIDER_QUEEN_TILE_PADDING_X,
+                                spider_queen.pos.y - 2 * TILEMAP_SPIDER_QUEEN_TILE_PADDING_Y,
+                            };
+
+                            spider_queen_tile_id := get_tile_id_by_pos(spider_queen.pos);
+
+                            tile_id_to_damage_1: s32;
+                            tile_id_to_damage_2: s32;
+
+                            if spider_queen.direction == {
+                                case .NORTH;
+                                    tile_id_to_damage_1 = spider_queen_tile_id - cast(s32) context.world_cols;
+                                    tile_id_to_damage_2 = tile_id_to_damage_1 + 1;
+
+                                case .SOUTH;
+                                    tile_id_to_damage_1 = spider_queen_tile_id + cast(s32) (2 * context.world_cols);
+                                    tile_id_to_damage_2 = tile_id_to_damage_1 + 1;
+
+                                case .EAST;
+                                    tile_id_to_damage_1 = spider_queen_tile_id + 2;
+                                    tile_id_to_damage_2 = tile_id_to_damage_1 + cast(s32) context.world_cols;
+
+                                case .WEST;
+                                    tile_id_to_damage_1 = spider_queen_tile_id - 1;
+                                    tile_id_to_damage_2 = tile_id_to_damage_1 + cast(s32) context.world_cols;
+                            }
+
+                            tile_pos_to_damage_1 := get_tile_pos_by_id(tile_id_to_damage_1);
+                            tile_pos_to_damage_2 := get_tile_pos_by_id(tile_id_to_damage_2);
+
+                            tile_center_pos_to_damage_1 := get_rect_center(get_world_rect_from_pos(tile_pos_to_damage_1));
+                            tile_center_pos_to_damage_2 := get_rect_center(get_world_rect_from_pos(tile_pos_to_damage_2));
+
+                            if context.metagame.debug_mode {
+                                DrawCircleV(tile_center_pos_to_damage_1, 3.0, RED);
+                                DrawCircleV(tile_center_pos_to_damage_2, 3.0, RED);
+                            }
+
+                            sprite_draw(
+                                anim,
+                                sprite_dest,
+                                xx TILEMAP_SPIDER_QUEEN_WORLD_WIDTH,
+                                xx TILEMAP_SPIDER_QUEEN_WORLD_HEIGHT,
+                                TILEMAP_SPIDER_QUEEN_TILE_WIDTH,
+                                TILEMAP_SPIDER_QUEEN_TILE_HEIGHT,
+                                spider_queen.is_facing_left,
+
+                            );
+                        }
+                        assert(found, "Spider queen % had no animation active\n", spider_queen.id);
+                    }
+                }
+                draw_spider_queens();
+
                 // Draw hovered tile / onion skins
                 draw_hovered_tile_or_onion_skins :: () {
                     hovered_tile_rect := get_tile_rect_that_pos_is_within(get_world_width(), get_world_height(), TILEMAP_GENERAL_WORLD_WIDTH, TILEMAP_GENERAL_WORLD_HEIGHT, context.mouse_pos_in_world);
@@ -4442,7 +4819,8 @@ update_and_draw_frame_round :: () {
                             DrawTexturePro(tilemap_texture_general, TILEMAP_SOURCE_RECT_TOO_EXPENSIVE, top_left_tile_rect_outpost, Vector2.{0,0}, 0.0, TRANSPARENT_WHITE);
                         }
                     } else {
-                        hovering_over_shaman, shaman   := table_find(*tile_ids_to_shamans, hovered_tile_id);
+                        hovering_over_shaman, shaman := table_find(*tile_ids_to_shamans, hovered_tile_id);
+                        hovering_over_spider_queen, spider_queen := table_find(*tile_ids_to_spider_queens, hovered_tile_id);
                         hovering_over_outpost, outpost := table_find(*tile_ids_to_outposts, hovered_tile_id);
 
                         if hovering_over_outpost {
@@ -4464,6 +4842,16 @@ update_and_draw_frame_round :: () {
                             };
 
                             DrawTexturePro(tilemap_texture_general, TILEMAP_SOURCE_RECT_OUTLINE_2_BY_2, shaman_dest_rect, Vector2.{0,0}, 0.0, RED);
+                        }
+                        else if hovering_over_spider_queen {
+                            spider_queen_dest_rect := Rectangle.{
+                                spider_queen.pos.x,
+                                spider_queen.pos.y,
+                                TILEMAP_GENERAL_WORLD_WIDTH  * 2,
+                                TILEMAP_GENERAL_WORLD_HEIGHT * 2,
+                            };
+
+                            DrawTexturePro(tilemap_texture_general, TILEMAP_SOURCE_RECT_OUTLINE_2_BY_2, spider_queen_dest_rect, Vector2.{0,0}, 0.0, RED);
                         }
                         else {
                             // TODO: red over enemies and such
@@ -4570,6 +4958,19 @@ update_and_draw_frame_round :: () {
                                 center,
                                 210.0,
                                 Color.{ 255, 45, 50, 255 }
+                            );
+                        }
+
+                        for spider_queen: spider_queens {
+                            center := Vector2.{
+                                spider_queen.pos.x + TILEMAP_GENERAL_TILE_WIDTH * 1.0,
+                                spider_queen.pos.y + TILEMAP_GENERAL_TILE_HEIGHT * 1.0,
+                            };
+
+                            draw_light_circle_gradient(
+                                center,
+                                210.0,
+                                Color.{ 25, 45, 50, 255 }
                             );
                         }
                     }
@@ -4928,6 +5329,14 @@ update_and_draw_frame_round :: () {
                         if context.metagame.debug_mode {
                             if CheckCollisionPointRec(context.mouse_pos_in_world, Rectangle.{ shaman.pos.x, shaman.pos.y, TILEMAP_GENERAL_WORLD_WIDTH * 2, TILEMAP_GENERAL_WORLD_HEIGHT * 2 }) {
                                 debug_with_raylib_draw_text(shaman, 10, *debug_text_y);
+                            }
+                        }
+                    }
+
+                    for spider_queen: spider_queens_to_draw_this_frame {
+                        if context.metagame.debug_mode {
+                            if CheckCollisionPointRec(context.mouse_pos_in_world, Rectangle.{ spider_queen.pos.x, spider_queen.pos.y, TILEMAP_GENERAL_WORLD_WIDTH * 2, TILEMAP_GENERAL_WORLD_HEIGHT * 2 }) {
+                                debug_with_raylib_draw_text(spider_queen, 10, *debug_text_y);
                             }
                         }
                     }
@@ -5385,6 +5794,7 @@ draw_light_circle_gradient :: (
     DrawCircleGradient(xx center.x, xx center.y, radius, color, edge_color);
 }
 
+// TODO: extract
 shaman_set_attack_animation_based_on_direction :: (shaman: *Shaman) {
     if shaman.direction == {
         case .NORTH; entity_set_active_animation(shaman, xx ShamanAnimation.ATTACK_UP);
@@ -5392,6 +5802,17 @@ shaman_set_attack_animation_based_on_direction :: (shaman: *Shaman) {
         case .EAST;  entity_set_active_animation(shaman, xx ShamanAnimation.ATTACK_SIDE);
         case .WEST;  entity_set_active_animation(shaman, xx ShamanAnimation.ATTACK_SIDE);
         case; assert_soft(false, "Expected shaman % to be facing a cardinal direction, but found its direction to be %\n", shaman.id, shaman.direction);
+    }
+}
+
+// TODO: extract
+spider_queen_set_attack_animation_based_on_direction :: (spider_queen: *SpiderQueen) {
+    if spider_queen.direction == {
+        case .NORTH; entity_set_active_animation(spider_queen, xx SpiderQueenAnimation.ATTACK_UP);
+        case .SOUTH; entity_set_active_animation(spider_queen, xx SpiderQueenAnimation.ATTACK_DOWN);
+        case .EAST;  entity_set_active_animation(spider_queen, xx SpiderQueenAnimation.ATTACK_SIDE);
+        case .WEST;  entity_set_active_animation(spider_queen, xx SpiderQueenAnimation.ATTACK_SIDE);
+        case; assert_soft(false, "Expected spider_queen % to be facing a cardinal direction, but found its direction to be %\n", spider_queen.id, spider_queen.direction);
     }
 }
 
@@ -5489,6 +5910,9 @@ get_entities_on_tile :: (tile_id: s32, only_unwalkable_entities: bool) -> [..] *
 
     tile_has_shaman_on_it, shaman := table_find(*tile_ids_to_shamans, tile_id);
     if tile_has_shaman_on_it then array_add(*entities_on_tile, shaman);
+
+    tile_has_spider_queen_on_it, spider_queen := table_find(*tile_ids_to_spider_queens, tile_id);
+    if tile_has_spider_queen_on_it then array_add(*entities_on_tile, spider_queen);
 
     return entities_on_tile;
 }
@@ -5750,7 +6174,8 @@ get_dwarf_warriors_assigned_to_outpost_that_are_present_at_outpost :: (outpost: 
 get_entity_canonical_tile_id :: (entity: *Entity) -> s32 {
     entity_kind := get_entity_kind_from_type(entity.type);
     if #complete entity_kind == {
-        case .Shaman; #through;
+        case .Shaman;      #through;
+        case .SpiderQueen; #through;
         case .Outpost;
             return get_tile_id_by_pos(entity.pos);
 
@@ -5794,6 +6219,20 @@ get_entity_tile_ids :: (entity: Entity) -> [..] s32 {
             array_add(*entity_tile_ids, canonical_tile_id + cast(s32) (2 * context.world_cols));
             array_add(*entity_tile_ids, canonical_tile_id + cast(s32) (2 * context.world_cols) + 1);
             array_add(*entity_tile_ids, canonical_tile_id + cast(s32) (2 * context.world_cols) + 2);
+
+        case .SpiderQueen;
+            array_add(*entity_tile_ids, canonical_tile_id);
+            array_add(*entity_tile_ids, canonical_tile_id + 1);
+            array_add(*entity_tile_ids, canonical_tile_id + 2);
+            array_add(*entity_tile_ids, canonical_tile_id + 3);
+            array_add(*entity_tile_ids, canonical_tile_id + (cast(s32) context.world_cols));
+            array_add(*entity_tile_ids, canonical_tile_id + (cast(s32) context.world_cols) + 1);
+            array_add(*entity_tile_ids, canonical_tile_id + (cast(s32) context.world_cols) + 2);
+            array_add(*entity_tile_ids, canonical_tile_id + (cast(s32) context.world_cols) + 3);
+            array_add(*entity_tile_ids, canonical_tile_id + cast(s32) (2 * context.world_cols));
+            array_add(*entity_tile_ids, canonical_tile_id + cast(s32) (2 * context.world_cols) + 1);
+            array_add(*entity_tile_ids, canonical_tile_id + cast(s32) (2 * context.world_cols) + 2);
+            array_add(*entity_tile_ids, canonical_tile_id + cast(s32) (2 * context.world_cols) + 3);
             
         case .Dwarf; #through;
         case .Goblin;
@@ -6770,11 +7209,26 @@ deal_with_nearby_enemies :: (dwarf: *Dwarf) -> DealWithNearbyEnemyResult {
     
     detected_goblin, goblin, tile_ids_to_goblin_target := detect_entity_within_radius(Goblin, dwarf_tile_id, 3, true, dwarf.id);
     detected_shaman, shaman, tile_ids_to_shaman_target := detect_entity_within_radius(Shaman, dwarf_tile_id, 3, true, dwarf.id);
-    detected := detected_goblin || detected_shaman;
+    detected_spider_queen, spider_queen, tile_ids_to_spider_queen_target := detect_entity_within_radius(SpiderQueen, dwarf_tile_id, 3, true, dwarf.id);
+    detected := detected_goblin || detected_shaman || detected_spider_queen;
     
     if detected {
-        entity: *Entity = ifx detected_goblin then cast(*Entity) *goblin else cast(*Entity) *shaman;
-        tile_ids_to_target := ifx detected_goblin then tile_ids_to_goblin_target else tile_ids_to_shaman_target;
+        entity: *Entity;
+        if detected_goblin {
+            entity = cast(*Entity) *goblin;
+            tile_ids_to_target = tile_ids_to_goblin_target;
+        }
+        else if detected_shaman {
+            entity = cast(*Entity) *shaman;
+            tile_ids_to_target = tile_ids_to_shaman_target;
+        }
+        else if detected_spider_queen {
+            entity = cast(*Entity) *spider_queen;
+            tile_ids_to_target = tile_ids_to_spider_queen_target;
+        }
+        else {
+            assert_soft(false, "Dwarf % thought he detected an enemy, but actually didn't", dwarf.id);
+        }
 
         particle_create_dwarf_aggro(dwarf.pos, dwarf.id);
 
@@ -6921,6 +7375,10 @@ reset_memory :: () {
     table_reset(*shaman_id_to_index);
     table_reset(*tile_ids_to_shamans);
 
+    array_reset(*spider_queens);
+    table_reset(*spider_queen_id_to_index);
+    table_reset(*tile_ids_to_spider_queens);
+
     array_reset(*outposts);
     table_reset(*outpost_id_to_index);
     table_reset(*tile_ids_to_outposts);
@@ -7059,6 +7517,26 @@ shaman_transition_state :: (shaman: *Shaman, new_state: ShamanState) {
         case .IDLE;      entity_set_active_animation(shaman, xx ShamanAnimation.IDLE);
         case .ATTACKING; //shaman_set_attack_animation_based_on_direction(shaman);
         case .SUMMONING;
+    }
+}
+
+spider_queen_transition_state :: (spider_queen: *SpiderQueen, new_state: SpiderQueenState) {
+    // What to do when exiting these states
+    if #complete spider_queen.state == {
+        case .REVEALING;
+        case .IDLE;
+        case .ATTACKING;
+        // case .SUMMONING;
+    }
+
+    spider_queen.state = new_state;
+
+    // What to do when entering these states
+    if #complete new_state == {
+        case .REVEALING;
+        case .IDLE;      entity_set_active_animation(spider_queen, xx SpiderQueenAnimation.IDLE);
+        case .ATTACKING; //spider_queen_set_attack_animation_based_on_direction(spider_queen);
+        // case .SUMMONING;
     }
 }
 
@@ -7872,6 +8350,133 @@ particle_create_shaman_death :: (pos: Vector2) {
     array_add(*particles, poof_particle_4);
 }
 
+particle_create_spider_queen_death :: (pos: Vector2) {
+    // Skull particle
+    skull_particle_id  := increment_then_read(*particle_id_counter);
+    
+    skull_particle_sprite := ParticleSprite.{
+        texture            = tilemap_texture_general,
+        texture_source_row = PARTICLE_SPIDER_QUEEN_DEATH_SPRITE_SOURCE_ROW,
+        texture_source_col = PARTICLE_SPIDER_QUEEN_DEATH_SPRITE_SOURCE_COL,
+        tint               = WHITE,
+    };
+    
+    skull_particle_sprites : [..] ParticleSprite;
+    array_add(*skull_particle_sprites, skull_particle_sprite);
+
+    skull_particle_pos := Vector2.{ pos.x + TILEMAP_GENERAL_WORLD_WIDTH, pos.y };
+
+    skull_particle := Particle.{
+        id                = skull_particle_id,
+        position          = skull_particle_pos,
+        velocity          = Vector2.{ 0.0, PARTICLE_FLOAT_SPEED },
+        size              = PARTICLE_SIZE_IN_WORLD * 3,
+        fade              = true,
+        opacity           = 1,
+        sprites           = skull_particle_sprites,
+        auto_remove       = true,
+        time_left_ms      = PARTICLE_SPIDER_QUEEN_DEATH_TIME_TO_LIVE_MS,
+        time_left_max     = PARTICLE_SPIDER_QUEEN_DEATH_TIME_TO_LIVE_MS,
+        step_function     = steepstep,
+    };
+
+    table_set(*particle_id_to_index, skull_particle_id, particles.count);
+    array_add(*particles, skull_particle);
+    
+    // Poof particles
+    poof_particle_sprite := ParticleSprite.{
+        texture            = tilemap_texture_general,
+        texture_source_row = PARTICLE_ENTITY_DEATH_POOF_SPRITE_SOURCE_ROW,
+        texture_source_col = PARTICLE_ENTITY_DEATH_POOF_SPRITE_SOURCE_COL,
+        tint               = WHITE,
+    };
+    
+    poof_particle_sprites : [..] ParticleSprite;
+    array_add(*poof_particle_sprites, poof_particle_sprite);
+    
+    poof_particle_1_pos := Vector2.{
+        pos.x + TILEMAP_GENERAL_TILE_WIDTH,
+        pos.y + TILEMAP_GENERAL_TILE_HEIGHT,
+    };
+    poof_particle_1_id := increment_then_read(*particle_id_counter);
+    poof_particle_1 := Particle.{
+        id                  = increment_then_read(*particle_id_counter),
+        position            = poof_particle_1_pos,
+        rotational_velocity = 20.0,
+        size                = PARTICLE_SIZE_IN_WORLD * 6,
+        fade                = true,
+        opacity             = 1,
+        sprites             = poof_particle_sprites,
+        auto_remove         = true,
+        time_left_ms        = PARTICLE_ENTITY_DEATH_POOF_TIME_TO_LIVE_MS,
+        time_left_max       = PARTICLE_ENTITY_DEATH_POOF_TIME_TO_LIVE_MS,
+        step_function       = smootherstep,
+    };
+
+    table_set(*particle_id_to_index, poof_particle_1_id, particles.count);
+    array_add(*particles, poof_particle_1);
+    
+    poof_particle_2_pos := pos;
+    poof_particle_2_id := increment_then_read(*particle_id_counter);
+    poof_particle_2 := Particle.{
+        id                  = poof_particle_2_id,
+        position            = poof_particle_2_pos,
+        rotational_velocity = -20.0,
+        size                = PARTICLE_SIZE_IN_WORLD * 2,
+        fade                = true,
+        opacity             = 1,
+        sprites             = poof_particle_sprites,
+        auto_remove         = true,
+        time_left_ms        = PARTICLE_ENTITY_DEATH_POOF_TIME_TO_LIVE_MS,
+        time_left_max       = PARTICLE_ENTITY_DEATH_POOF_TIME_TO_LIVE_MS,
+        step_function       = smootherstep,
+    };
+
+    table_set(*particle_id_to_index, poof_particle_2_id, particles.count);
+    array_add(*particles, poof_particle_2);
+
+    poof_particle_3_pos := Vector2.{
+        pos.x + TILEMAP_GENERAL_WORLD_WIDTH * 2,
+        pos.y + TILEMAP_GENERAL_WORLD_HEIGHT * 2,
+    };
+    poof_particle_3_id := increment_then_read(*particle_id_counter);
+    poof_particle_3 := Particle.{
+        id                  = poof_particle_3_id,
+        position            = poof_particle_3_pos,
+        rotational_velocity = 40.0,
+        size                = PARTICLE_SIZE_IN_WORLD * 2,
+        fade                = true,
+        opacity             = 1,
+        sprites             = poof_particle_sprites,
+        auto_remove         = true,
+        time_left_ms        = PARTICLE_ENTITY_DEATH_POOF_TIME_TO_LIVE_MS,
+        time_left_max       = PARTICLE_ENTITY_DEATH_POOF_TIME_TO_LIVE_MS,
+        step_function       = smootherstep,
+    };
+
+    table_set(*particle_id_to_index, poof_particle_3_id, particles.count);
+    array_add(*particles, poof_particle_3);
+
+    poof_particle_4_pos := Vector2.{ pos.x + TILEMAP_GENERAL_WORLD_WIDTH * 2, pos.y };
+    poof_particle_4_id := increment_then_read(*particle_id_counter);
+    poof_particle_4 := Particle.{
+        id                  = poof_particle_4_id,
+        position            = poof_particle_4_pos,
+        rotational_velocity = -10.0,
+        size                = PARTICLE_SIZE_IN_WORLD * 3,
+        fade                = true,
+        opacity             = 1,
+        sprites             = poof_particle_sprites,
+        auto_remove         = true,
+        time_left_ms        = PARTICLE_ENTITY_DEATH_POOF_TIME_TO_LIVE_MS,
+        time_left_max       = PARTICLE_ENTITY_DEATH_POOF_TIME_TO_LIVE_MS,
+        step_function       = smootherstep,
+    };
+
+    table_set(*particle_id_to_index, poof_particle_4_id, particles.count);
+    array_add(*particles, poof_particle_4);
+}
+
 particle_create_dwarf_aggro :: (pos: Vector2, dwarf_id: s32) -> Particle {
     particle_id  := increment_then_read(*particle_id_counter);
 
@@ -8526,6 +9131,76 @@ create_shaman :: (pos: Vector2) -> Shaman {
     return shaman;
 }
 
+create_spider_queen :: (pos: Vector2) -> SpiderQueen {
+    spider_queen_id := increment_then_read(*entity_id_counter);
+
+    spider_queen_animated_sprite_base := AnimatedSprite.{
+        texture           = spider_queen_texture,
+        active            = false,
+        first_frame       = 1,
+        color             = WHITE,
+        rotation          = 0.0,
+        frame_count       = 8,
+        frame_duration_ms = 150,
+        timer_ms          = 0,
+        loops             = true,
+    };
+
+    spider_queen_animated_sprite_reveal := spider_queen_animated_sprite_base;
+    spider_queen_animated_sprite_reveal.first_frame = SPIDER_QUEEN_ANIMATION_REVEAL_START_FRAME;
+    spider_queen_animated_sprite_reveal.frame_count = SPIDER_QUEEN_ANIMATION_REVEAL_FRAME_COUNT;
+    spider_queen_animated_sprite_reveal.active = true;
+    
+    spider_queen_animated_sprite_idle := spider_queen_animated_sprite_base;
+    spider_queen_animated_sprite_idle.first_frame = SPIDER_QUEEN_ANIMATION_IDLE_START_FRAME;
+    spider_queen_animated_sprite_idle.frame_count = SPIDER_QUEEN_ANIMATION_IDLE_FRAME_COUNT;
+
+    spider_queen_animated_sprite_attack_side := spider_queen_animated_sprite_base;
+    spider_queen_animated_sprite_attack_side.first_frame = SPIDER_QUEEN_ANIMATION_ATTACK_SIDE_START_FRAME;
+    spider_queen_animated_sprite_attack_side.frame_count = SPIDER_QUEEN_ANIMATION_ATTACK_SIDE_FRAME_COUNT;
+
+    spider_queen_animated_sprite_attack_up := spider_queen_animated_sprite_base;
+    spider_queen_animated_sprite_attack_up.first_frame = SPIDER_QUEEN_ANIMATION_ATTACK_UP_START_FRAME;
+    spider_queen_animated_sprite_attack_up.frame_count = SPIDER_QUEEN_ANIMATION_ATTACK_UP_FRAME_COUNT;
+
+    spider_queen_animated_sprite_attack_down := spider_queen_animated_sprite_base;
+    spider_queen_animated_sprite_attack_down.first_frame = SPIDER_QUEEN_ANIMATION_ATTACK_DOWN_START_FRAME;
+    spider_queen_animated_sprite_attack_down.frame_count = SPIDER_QUEEN_ANIMATION_ATTACK_DOWN_FRAME_COUNT;
+
+    spider_queen_animated_sprite_summon := spider_queen_animated_sprite_base;
+    spider_queen_animated_sprite_summon.first_frame = SPIDER_QUEEN_ANIMATION_SUMMON_START_FRAME;
+    spider_queen_animated_sprite_summon.frame_count = SPIDER_QUEEN_ANIMATION_SUMMON_FRAME_COUNT;
+
+    animations : [..] AnimatedSprite;
+    
+    array_add(*animations, spider_queen_animated_sprite_reveal);
+    array_add(*animations, spider_queen_animated_sprite_idle);
+    array_add(*animations, spider_queen_animated_sprite_attack_up);
+    array_add(*animations, spider_queen_animated_sprite_attack_side);
+    array_add(*animations, spider_queen_animated_sprite_attack_down);
+    array_add(*animations, spider_queen_animated_sprite_summon);
+
+    spider_queen := SpiderQueen.{
+        id        = spider_queen_id,
+        pos       = pos,
+        hp        = SPIDER_QUEEN_STARTING_HP,
+        state     = .REVEALING,
+        direction = .NORTH,
+        animations = animations,
+        attack_cooldown_ms = 0,
+        summon_cooldown_ms = SPIDER_QUEEN_SUMMON_COOLDOWN_MS,
+    };
+
+    tile_id := get_tile_id_by_pos(pos);
+
+    table_set(*spider_queen_id_to_index, spider_queen_id, spider_queens.count);
+    array_add(*spider_queens, spider_queen);
+
+    try_to_play_sound(SoundEffectType.SPIDER_QUEEN_REVEAL, true);
+
+    return spider_queen;
+}
+
 create_outpost :: (pos: Vector2, is_home_base: bool) -> Outpost {
     outpost_id := increment_then_read(*entity_id_counter);
 
@@ -8699,6 +9374,26 @@ kill_shaman_by_id :: (shaman_id: s32) {
     found, shaman_index := table_find(*shaman_id_to_index, shaman_id);
     assert(found);
     kill_shaman_by_index(shaman_index);
+}
+
+// TODO: refactor to entity probably
+kill_spider_queen_by_index :: (spider_queen_index: s64) {
+    spider_queen_being_swapped_id := spider_queens[spider_queens.count - 1].id;
+    spider_queen_being_killed_id  := spider_queens[spider_queen_index].id;
+    spider_queen_being_killed_pos := spider_queens[spider_queen_index].pos;
+
+    if spider_queen_being_swapped_id != spider_queen_being_killed_id {
+        table_set(*spider_queen_id_to_index, spider_queen_being_swapped_id, spider_queen_index);
+    }
+    table_remove(*spider_queen_id_to_index, spider_queen_being_killed_id);
+
+    array_unordered_remove_by_index(*spider_queens, spider_queen_index);
+}
+
+kill_spider_queen_by_id :: (spider_queen_id: s32) {
+    found, spider_queen_index := table_find(*spider_queen_id_to_index, spider_queen_id);
+    assert(found);
+    kill_spider_queen_by_index(spider_queen_index);
 }
 
 // TODO: refactor to entity probably
@@ -10118,6 +10813,7 @@ derive_things_to_draw :: () {
     array_reset(*dwarves_to_draw_this_frame);
     array_reset(*goblins_to_draw_this_frame);
     array_reset(*shamans_to_draw_this_frame);
+    array_reset(*spider_queens_to_draw_this_frame);
     array_reset(*paths_to_draw_this_frame);
     array_reset(*particles_to_draw_this_frame);
 
@@ -10208,6 +10904,22 @@ derive_things_to_draw :: () {
     }
     derive_shamans_to_draw_this_frame();
 
+    // Derive viewable shamans
+    derive_spider_queens_to_draw_this_frame :: () {
+        for spider_queen: spider_queens {
+            pos := spider_queen.pos;
+
+            if pos.x + TILEMAP_GENERAL_WORLD_WIDTH < context.window_start.x continue;
+            if pos.x - TILEMAP_GENERAL_WORLD_WIDTH > context.window_end.x continue;
+            
+            if pos.y - TILEMAP_GENERAL_WORLD_HEIGHT > context.window_end.y continue;
+            if pos.y + TILEMAP_GENERAL_WORLD_HEIGHT < context.window_start.y continue;
+
+            array_add(*spider_queens_to_draw_this_frame, spider_queen);
+        }
+    }
+    derive_spider_queens_to_draw_this_frame();
+
     // Derive viewable paths
     derive_paths_to_draw_this_frame :: () {
         for path: paths {
@@ -10272,7 +10984,7 @@ reveal_cave_if_necessary :: (tile_id: s32, grant_points: bool, grant_gold: bool)
         //
         // First, decide what kind of cave this will be.
         // cave_type = cast(CaveType) cast(int) random_get_within_range(0, xx enum_count(CaveType));
-        cave_type = .SHAMAN;
+        cave_type = .SPIDER_QUEEN;
 
         // Next, recursively reveal the tiles of the cave and spawn any alerts you might need.
         cave_tile_ids : [..] s32;
@@ -10308,11 +11020,17 @@ reveal_cave_if_necessary :: (tile_id: s32, grant_points: bool, grant_gold: bool)
             }
             case .SPIDER_QUEEN; {
                 create_alert(.SPIDER_QUEEN, get_tile_pos_by_id(tile_id));
-                // TODO
-                // tile_id_index := random_int_within_range(0, cave_tile_ids.count - 1);
-                // spider_queen_tile_id := cave_tile_ids[tile_id_index];
-                // spider_queen_tile_pos := get_tile_pos_by_id(spider_queen_tile_id);
-                // create_spider_queen(spider_queen_tile_pos);
+
+                is_cave_eligible_for_spider_queen, spider_queen_tile_id := do_tile_ids_form_a_2_by_2_square_somewhere_between_them(cave_tile_ids);
+                if is_cave_eligible_for_spider_queen {
+                    spider_queen_tile_pos := get_tile_pos_by_id(spider_queen_tile_id);
+                    create_spider_queen(spider_queen_tile_pos);
+                } else {
+                    // TODO: Instead of picking spider_queen and then checking, check first.
+                    //
+                    // If this was marked to be a spider_queen cave but it was too small, try something else. 
+                    reveal_cave_if_necessary(tile_id, grant_points, grant_gold);
+                }
             }
         }
     }
@@ -10516,10 +11234,11 @@ set_tile_ids_to_entity :: (T: Type) #expand
 // #modify { return uses_entity_with_as(cast(*Type_Info) T, Entity); }
 {
     `tile_ids_to_entity : Table(s32, *T);
-    #if      T == Dwarf   `tile_ids_to_entity = tile_ids_to_dwarfs;
-    else #if T == Goblin  `tile_ids_to_entity = tile_ids_to_goblins;
-    else #if T == Outpost `tile_ids_to_entity = tile_ids_to_outposts;
-    else #if T == Shaman  `tile_ids_to_entity = tile_ids_to_shamans;
+    #if      T == Dwarf       `tile_ids_to_entity = tile_ids_to_dwarfs;
+    else #if T == Goblin      `tile_ids_to_entity = tile_ids_to_goblins;
+    else #if T == Outpost     `tile_ids_to_entity = tile_ids_to_outposts;
+    else #if T == Shaman      `tile_ids_to_entity = tile_ids_to_shamans;
+    else #if T == SpiderQueen `tile_ids_to_entity = tile_ids_to_spider_queens;
     else assert(false); // TODO: what if we didn't need this somehow
 }
 
@@ -10527,19 +11246,21 @@ set_entity_id_to_index :: ($T: Type) #expand
 #modify { return uses_entity_with_as(cast(*Type_Info) T, Entity); }
 {
     `entity_id_to_index : Table(s32, s64);
-    #if      T == Dwarf   `entity_id_to_index = dwarf_id_to_index;
-    else #if T == Goblin  `entity_id_to_index = goblin_id_to_index;
-    else #if T == Outpost `entity_id_to_index = outpost_id_to_index;
-    else #if T == Shaman `entity_id_to_index = shaman_id_to_index;
+    #if      T == Dwarf       `entity_id_to_index = dwarf_id_to_index;
+    else #if T == Goblin      `entity_id_to_index = goblin_id_to_index;
+    else #if T == Outpost     `entity_id_to_index = outpost_id_to_index;
+    else #if T == Shaman      `entity_id_to_index = shaman_id_to_index;
+    else #if T == SpiderQueen `entity_id_to_index = spider_queen_id_to_index;
     else assert(false); // TODO: what if we didn't need this somehow
 }
 
 get_entity_kind_from_type :: (entity_type: Type) -> EntityKind {
     if entity_type == {
-        case Outpost; return .Outpost;
-        case Dwarf;   return .Dwarf;
-        case Goblin;  return .Goblin;
-        case Shaman;  return .Shaman;
+        case Outpost;     return .Outpost;
+        case Dwarf;       return .Dwarf;
+        case Goblin;      return .Goblin;
+        case Shaman;      return .Shaman;
+        case SpiderQueen; return .SpiderQueen;
         case;
             assert_soft(false, "Missed entity type, probably");
             return .Dwarf;
@@ -10551,10 +11272,11 @@ get_entity_by_id :: (entity_kind: EntityKind, id: s32) -> (found: bool, entity: 
 {
     entity_id_to_index : Table(s32, s64);
     if #complete entity_kind == {
-        case .Outpost; entity_id_to_index = outpost_id_to_index;
-        case .Dwarf;   entity_id_to_index = dwarf_id_to_index;
-        case .Goblin;  entity_id_to_index = goblin_id_to_index;
-        case .Shaman;  entity_id_to_index = shaman_id_to_index;
+        case .Outpost;     entity_id_to_index = outpost_id_to_index;
+        case .Dwarf;       entity_id_to_index = dwarf_id_to_index;
+        case .Goblin;      entity_id_to_index = goblin_id_to_index;
+        case .Shaman;      entity_id_to_index = shaman_id_to_index;
+        case .SpiderQueen; entity_id_to_index = spider_queen_id_to_index;
     }
 
     found, index := table_find(*entity_id_to_index, id);
@@ -10569,9 +11291,10 @@ get_entity_by_id :: (entity_kind: EntityKind, id: s32) -> (found: bool, entity: 
 get_entity_by_index :: (entity_kind: EntityKind, index: s64) -> *Entity
 {
     if #complete entity_kind == {
-        case .Outpost; return *(outposts[index]);
-        case .Dwarf;   return *(dwarves[index]);
-        case .Goblin;  return *(goblins[index]);
-        case .Shaman;  return *(shamans[index]);
+        case .Outpost;     return *(outposts[index]);
+        case .Dwarf;       return *(dwarves[index]);
+        case .Goblin;      return *(goblins[index]);
+        case .Shaman;      return *(shamans[index]);
+        case .SpiderQueen; return *(spider_queens[index]);
     }
 }
