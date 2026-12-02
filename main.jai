@@ -737,14 +737,17 @@ TILEMAP_SOURCE_RECT_OUTLINE_2_BY_2 := Rectangle.{
     TILEMAP_GENERAL_TILE_HEIGHT * 2,
 };
 
+TILEMAP_OUTPOST_WORLD_WIDTH  :: 3 * TILEMAP_GENERAL_WORLD_WIDTH;
+TILEMAP_OUTPOST_WORLD_HEIGHT :: 3 * TILEMAP_GENERAL_WORLD_HEIGHT;
+
 OUTLINE_SPRITE_SOURCE_ROW_3_BY_3 :: 1.0;
 OUTLINE_SPRITE_SOURCE_COL_3_BY_3 :: 10.0;
 
 TILEMAP_SOURCE_RECT_OUTLINE_3_BY_3 := Rectangle.{
     OUTLINE_SPRITE_SOURCE_COL_3_BY_3 * TILEMAP_GENERAL_TILE_WIDTH,
     OUTLINE_SPRITE_SOURCE_ROW_3_BY_3 * TILEMAP_GENERAL_TILE_HEIGHT,
-    TILEMAP_GENERAL_TILE_WIDTH * 3,
-    TILEMAP_GENERAL_TILE_HEIGHT * 3,
+    TILEMAP_OUTPOST_WORLD_WIDTH,
+    TILEMAP_OUTPOST_WORLD_HEIGHT,
 };
 
 OUTPOST_MENU_SPRITE_SOURCE_ROW_3_BY_3 :: 4.0;
@@ -753,8 +756,8 @@ OUTPOST_MENU_SPRITE_SOURCE_COL_3_BY_3 :: 10.0;
 TILEMAP_SOURCE_RECT_OUTPOST_MENU_3_BY_3 := Rectangle.{
     OUTPOST_MENU_SPRITE_SOURCE_COL_3_BY_3 * TILEMAP_GENERAL_TILE_WIDTH,
     OUTPOST_MENU_SPRITE_SOURCE_ROW_3_BY_3 * TILEMAP_GENERAL_TILE_HEIGHT,
-    TILEMAP_GENERAL_TILE_WIDTH * 3,
-    TILEMAP_GENERAL_TILE_HEIGHT * 3,
+    TILEMAP_OUTPOST_WORLD_WIDTH,
+    TILEMAP_OUTPOST_WORLD_HEIGHT,
 };
 
 OUTPOST_MENU_SPAWN_MINERS_SPRITE_SOURCE_ROW :: 7.0;
@@ -836,7 +839,7 @@ SPIDER_QUEEN_SCALE_Y                :: SPIDER_QUEEN_SCALE_FACTOR * TILEMAP_SPIDE
 // TILEMAP_SPIDER_QUEEN_WORLD_WIDTH    :: TILEMAP_GENERAL_WORLD_WIDTH  * SPIDER_QUEEN_SCALE_X;
 // TILEMAP_SPIDER_QUEEN_WORLD_HEIGHT   :: TILEMAP_GENERAL_WORLD_HEIGHT * SPIDER_QUEEN_SCALE_Y;
 TILEMAP_SPIDER_QUEEN_WORLD_WIDTH    :: TILEMAP_GENERAL_WORLD_WIDTH  * 4;
-TILEMAP_SPIDER_QUEEN_WORLD_HEIGHT   :: TILEMAP_GENERAL_WORLD_HEIGHT * 4;
+TILEMAP_SPIDER_QUEEN_WORLD_HEIGHT   :: TILEMAP_GENERAL_WORLD_HEIGHT * 3;
 
 PARTICLE_TEXT_SIZE :: 20;
 
@@ -1547,7 +1550,7 @@ initialize_round :: () {
         tile_ids_to_goblins.allocator         = temp;
         tile_ids_to_outposts.allocator        = temp;
         tile_ids_to_shamans.allocator         = temp;
-        tile_ids_to_spider_queens.allocator         = temp;
+        tile_ids_to_spider_queens.allocator   = temp;
 
         tile_indices_to_draw_this_frame_iron_ore.allocator = temp;
     }
@@ -1916,6 +1919,8 @@ update_and_draw_frame_round :: () {
     context.dwarf_miner_count   = 0;
     context.dwarf_warrior_count = 0;
 
+    // TODO: DRY this up into a single entity function or something
+    //
     // Populate caches
     {
         for * dwarf: dwarves {
@@ -1933,34 +1938,26 @@ update_and_draw_frame_round :: () {
 
         // PERF: caching this might not even be faster
         for * outpost: outposts {
-            outpost_tile_id := entity_get_canonical_tile_id(outpost);
-            table_set(*tile_ids_to_outposts, xx (outpost_tile_id + 0 * context.world_cols + 0), outpost);
-            table_set(*tile_ids_to_outposts, xx (outpost_tile_id + 0 * context.world_cols + 1), outpost);
-            table_set(*tile_ids_to_outposts, xx (outpost_tile_id + 0 * context.world_cols + 2), outpost);
-            table_set(*tile_ids_to_outposts, xx (outpost_tile_id + 1 * context.world_cols + 0), outpost);
-            table_set(*tile_ids_to_outposts, xx (outpost_tile_id + 1 * context.world_cols + 1), outpost);
-            table_set(*tile_ids_to_outposts, xx (outpost_tile_id + 1 * context.world_cols + 2), outpost);
-            table_set(*tile_ids_to_outposts, xx (outpost_tile_id + 2 * context.world_cols + 0), outpost);
-            table_set(*tile_ids_to_outposts, xx (outpost_tile_id + 2 * context.world_cols + 1), outpost);
-            table_set(*tile_ids_to_outposts, xx (outpost_tile_id + 2 * context.world_cols + 2), outpost);
+            outpost_tile_ids := entity_get_tile_ids(outpost);
+            for tile_id: outpost_tile_ids {
+                table_set(*tile_ids_to_outposts, tile_id, outpost);
+            }
         }
         
         // PERF: caching this might not even be faster
         for * shaman: shamans {
-            shaman_tile_id := entity_get_canonical_tile_id(shaman);
-            table_set(*tile_ids_to_shamans, xx (shaman_tile_id + 0 * context.world_cols + 0), shaman);
-            table_set(*tile_ids_to_shamans, xx (shaman_tile_id + 0 * context.world_cols + 1), shaman);
-            table_set(*tile_ids_to_shamans, xx (shaman_tile_id + 1 * context.world_cols + 0), shaman);
-            table_set(*tile_ids_to_shamans, xx (shaman_tile_id + 1 * context.world_cols + 1), shaman);
+            shaman_tile_ids := entity_get_tile_ids(shaman);
+            for tile_id: shaman_tile_ids {
+                table_set(*tile_ids_to_shamans, tile_id, shaman);
+            }
         }
 
         // PERF: caching this might not even be faster
         for * spider_queen: spider_queens {
-            spider_queen_tile_id := entity_get_canonical_tile_id(spider_queen);
-            table_set(*tile_ids_to_spider_queens, xx (spider_queen_tile_id + 0 * context.world_cols + 0), spider_queen);
-            table_set(*tile_ids_to_spider_queens, xx (spider_queen_tile_id + 0 * context.world_cols + 1), spider_queen);
-            table_set(*tile_ids_to_spider_queens, xx (spider_queen_tile_id + 1 * context.world_cols + 0), spider_queen);
-            table_set(*tile_ids_to_spider_queens, xx (spider_queen_tile_id + 1 * context.world_cols + 1), spider_queen);
+            spider_queen_tile_ids := entity_get_tile_ids(spider_queen);
+            for tile_id: spider_queen_tile_ids {
+                table_set(*tile_ids_to_spider_queens, tile_id, spider_queen);
+            }
         }
     }
 
@@ -4832,32 +4829,17 @@ update_and_draw_frame_round :: () {
                         hovering_over_outpost, outpost := table_find(*tile_ids_to_outposts, hovered_tile_id);
 
                         if hovering_over_outpost {
-                            outpost_dest_rect := Rectangle.{
-                                outpost.pos.x,
-                                outpost.pos.y,
-                                TILEMAP_GENERAL_WORLD_WIDTH  * 3,
-                                TILEMAP_GENERAL_WORLD_HEIGHT * 3,
-                            };
+                            outpost_dest_rect := entity_get_rect(outpost);
 
                             DrawTexturePro(tilemap_texture_general, TILEMAP_SOURCE_RECT_OUTLINE_3_BY_3, outpost_dest_rect, Vector2.{0,0}, 0.0, GREEN);
                         }
                         else if hovering_over_shaman {
-                            shaman_dest_rect := Rectangle.{
-                                shaman.pos.x,
-                                shaman.pos.y,
-                                TILEMAP_GENERAL_WORLD_WIDTH  * 2, // TODO: can't this be one of the constants or something
-                                TILEMAP_GENERAL_WORLD_HEIGHT * 2,
-                            };
+                            shaman_dest_rect := entity_get_rect(shaman);
 
                             DrawTexturePro(tilemap_texture_general, TILEMAP_SOURCE_RECT_OUTLINE_2_BY_2, shaman_dest_rect, Vector2.{0,0}, 0.0, RED);
                         }
                         else if hovering_over_spider_queen {
-                            spider_queen_dest_rect := Rectangle.{
-                                spider_queen.pos.x,
-                                spider_queen.pos.y,
-                                TILEMAP_SPIDER_QUEEN_WORLD_WIDTH,
-                                TILEMAP_SPIDER_QUEEN_WORLD_HEIGHT,
-                            };
+                            spider_queen_dest_rect := entity_get_rect(spider_queen);
 
                             DrawTexturePro(tilemap_texture_general, TILEMAP_SOURCE_RECT_OUTLINE_2_BY_2, spider_queen_dest_rect, Vector2.{0,0}, 0.0, RED);
                         }
@@ -6248,6 +6230,32 @@ entity_get_tile_ids :: (entity: Entity) -> [..] s32 {
     }
 
     return entity_tile_ids;
+}
+
+entity_get_rect :: (entity: Entity) -> Rectangle {
+    entity_rect := Rectangle.{ entity.pos.x, entity.pos.y, 0, 0 };
+    entity_kind := entity_get_kind_from_type(entity.type);
+
+    if #complete entity_kind == {
+        case .Shaman;
+            entity_rect.width  = TILEMAP_SHAMAN_WORLD_WIDTH;
+            entity_rect.height = TILEMAP_SHAMAN_WORLD_HEIGHT;
+
+        case .Outpost;
+            entity_rect.width  = TILEMAP_OUTPOST_WORLD_WIDTH;
+            entity_rect.height = TILEMAP_OUTPOST_WORLD_HEIGHT;
+
+        case .SpiderQueen;
+            entity_rect.width  = TILEMAP_SPIDER_QUEEN_WORLD_WIDTH;
+            entity_rect.height = TILEMAP_SPIDER_QUEEN_WORLD_HEIGHT;
+            
+        case .Dwarf; #through;
+        case .Goblin;
+            entity_rect.width  = TILEMAP_GENERAL_WORLD_WIDTH;
+            entity_rect.height = TILEMAP_GENERAL_WORLD_HEIGHT;
+    }
+
+    return entity_rect;
 }
 
 did_dwarf_do_action_this_animation_frame :: (dwarf: Dwarf) -> bool {
