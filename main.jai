@@ -814,6 +814,7 @@ GOBLIN_SCALE_Y                :: TILEMAP_GOBLIN_TILE_HEIGHT / TILEMAP_GENERAL_TI
 TILEMAP_GOBLIN_WORLD_WIDTH    :: TILEMAP_GENERAL_WORLD_WIDTH  * GOBLIN_SCALE_X;
 TILEMAP_GOBLIN_WORLD_HEIGHT   :: TILEMAP_GENERAL_WORLD_HEIGHT * GOBLIN_SCALE_Y;
 
+// TODO: make these less confusing (wtf is padding and scale factor?)
 TILEMAP_SHAMAN_TILE_WIDTH     :: 128;
 TILEMAP_SHAMAN_TILE_HEIGHT    :: 48;
 TILEMAP_SHAMAN_TILE_PADDING_X :: 48;
@@ -824,15 +825,18 @@ SHAMAN_SCALE_Y                :: SHAMAN_SCALE_FACTOR * TILEMAP_SHAMAN_TILE_HEIGH
 TILEMAP_SHAMAN_WORLD_WIDTH    :: TILEMAP_GENERAL_WORLD_WIDTH  * SHAMAN_SCALE_X;
 TILEMAP_SHAMAN_WORLD_HEIGHT   :: TILEMAP_GENERAL_WORLD_HEIGHT * SHAMAN_SCALE_Y;
 
+// TODO: make these less confusing (wtf is padding and scale factor?)
 TILEMAP_SPIDER_QUEEN_TILE_WIDTH     :: 128;
 TILEMAP_SPIDER_QUEEN_TILE_HEIGHT    :: 128;
-TILEMAP_SPIDER_QUEEN_TILE_PADDING_X :: 0;
+TILEMAP_SPIDER_QUEEN_TILE_PADDING_X :: 48;
 TILEMAP_SPIDER_QUEEN_TILE_PADDING_Y :: 8;
-SPIDER_QUEEN_SCALE_FACTOR           :: 2;
+SPIDER_QUEEN_SCALE_FACTOR           :: 1;
 SPIDER_QUEEN_SCALE_X                :: SPIDER_QUEEN_SCALE_FACTOR * TILEMAP_SPIDER_QUEEN_TILE_WIDTH  / TILEMAP_GENERAL_TILE_WIDTH;
 SPIDER_QUEEN_SCALE_Y                :: SPIDER_QUEEN_SCALE_FACTOR * TILEMAP_SPIDER_QUEEN_TILE_HEIGHT / TILEMAP_GENERAL_TILE_HEIGHT;
-TILEMAP_SPIDER_QUEEN_WORLD_WIDTH    :: TILEMAP_GENERAL_WORLD_WIDTH  * SPIDER_QUEEN_SCALE_X;
-TILEMAP_SPIDER_QUEEN_WORLD_HEIGHT   :: TILEMAP_GENERAL_WORLD_HEIGHT * SPIDER_QUEEN_SCALE_Y;
+// TILEMAP_SPIDER_QUEEN_WORLD_WIDTH    :: TILEMAP_GENERAL_WORLD_WIDTH  * SPIDER_QUEEN_SCALE_X;
+// TILEMAP_SPIDER_QUEEN_WORLD_HEIGHT   :: TILEMAP_GENERAL_WORLD_HEIGHT * SPIDER_QUEEN_SCALE_Y;
+TILEMAP_SPIDER_QUEEN_WORLD_WIDTH    :: TILEMAP_GENERAL_WORLD_WIDTH  * 4;
+TILEMAP_SPIDER_QUEEN_WORLD_HEIGHT   :: TILEMAP_GENERAL_WORLD_HEIGHT * 4;
 
 PARTICLE_TEXT_SIZE :: 20;
 
@@ -3666,7 +3670,7 @@ update_and_draw_frame_round :: () {
                 }
                 update_shamans();
 
-                // Update spider_queens
+                // Update spider queens
                 update_spider_queens :: () {
                     for *spider_queen: spider_queens {
                         spider_queen_tile_id := get_tile_id_by_pos(spider_queen.pos);
@@ -4726,9 +4730,13 @@ update_and_draw_frame_round :: () {
                             if !anim.active continue;
                             found = true;
 
+                            // sprite_dest := Vector2.{
+                            //     spider_queen.pos.x - TILEMAP_SPIDER_QUEEN_WORLD_WIDTH  * TILEMAP_SPIDER_QUEEN_TILE_PADDING_X,
+                            //     spider_queen.pos.y - TILEMAP_SPIDER_QUEEN_WORLD_HEIGHT * TILEMAP_SPIDER_QUEEN_TILE_PADDING_Y,
+                            // };
                             sprite_dest := Vector2.{
-                                spider_queen.pos.x - 2 * TILEMAP_SPIDER_QUEEN_TILE_PADDING_X,
-                                spider_queen.pos.y - 2 * TILEMAP_SPIDER_QUEEN_TILE_PADDING_Y,
+                                spider_queen.pos.x,
+                                spider_queen.pos.y,
                             };
 
                             spider_queen_tile_id := get_tile_id_by_pos(spider_queen.pos);
@@ -4837,7 +4845,7 @@ update_and_draw_frame_round :: () {
                             shaman_dest_rect := Rectangle.{
                                 shaman.pos.x,
                                 shaman.pos.y,
-                                TILEMAP_GENERAL_WORLD_WIDTH  * 2,
+                                TILEMAP_GENERAL_WORLD_WIDTH  * 2, // TODO: can't this be one of the constants or something
                                 TILEMAP_GENERAL_WORLD_HEIGHT * 2,
                             };
 
@@ -4847,8 +4855,8 @@ update_and_draw_frame_round :: () {
                             spider_queen_dest_rect := Rectangle.{
                                 spider_queen.pos.x,
                                 spider_queen.pos.y,
-                                TILEMAP_GENERAL_WORLD_WIDTH  * 2,
-                                TILEMAP_GENERAL_WORLD_HEIGHT * 2,
+                                TILEMAP_SPIDER_QUEEN_WORLD_WIDTH,
+                                TILEMAP_SPIDER_QUEEN_WORLD_HEIGHT,
                             };
 
                             DrawTexturePro(tilemap_texture_general, TILEMAP_SOURCE_RECT_OUTLINE_2_BY_2, spider_queen_dest_rect, Vector2.{0,0}, 0.0, RED);
@@ -6204,32 +6212,32 @@ get_entity_tile_ids :: (entity: Entity) -> [..] s32 {
 
     if #complete entity_kind == {
         case .Shaman;
-            array_add(*entity_tile_ids, canonical_tile_id);
+            array_add(*entity_tile_ids, canonical_tile_id + 0);
             array_add(*entity_tile_ids, canonical_tile_id + 1);
-            array_add(*entity_tile_ids, canonical_tile_id + (cast(s32) context.world_cols));
+            array_add(*entity_tile_ids, canonical_tile_id + (cast(s32) context.world_cols) + 0);
             array_add(*entity_tile_ids, canonical_tile_id + (cast(s32) context.world_cols) + 1);
 
         case .Outpost;
-            array_add(*entity_tile_ids, canonical_tile_id);
+            array_add(*entity_tile_ids, canonical_tile_id + 0);
             array_add(*entity_tile_ids, canonical_tile_id + 1);
             array_add(*entity_tile_ids, canonical_tile_id + 2);
-            array_add(*entity_tile_ids, canonical_tile_id + (cast(s32) context.world_cols));
+            array_add(*entity_tile_ids, canonical_tile_id + (cast(s32) context.world_cols) + 0);
             array_add(*entity_tile_ids, canonical_tile_id + (cast(s32) context.world_cols) + 1);
             array_add(*entity_tile_ids, canonical_tile_id + (cast(s32) context.world_cols) + 2);
-            array_add(*entity_tile_ids, canonical_tile_id + cast(s32) (2 * context.world_cols));
+            array_add(*entity_tile_ids, canonical_tile_id + cast(s32) (2 * context.world_cols) + 0);
             array_add(*entity_tile_ids, canonical_tile_id + cast(s32) (2 * context.world_cols) + 1);
             array_add(*entity_tile_ids, canonical_tile_id + cast(s32) (2 * context.world_cols) + 2);
 
         case .SpiderQueen;
-            array_add(*entity_tile_ids, canonical_tile_id);
+            array_add(*entity_tile_ids, canonical_tile_id + 0);
             array_add(*entity_tile_ids, canonical_tile_id + 1);
             array_add(*entity_tile_ids, canonical_tile_id + 2);
             array_add(*entity_tile_ids, canonical_tile_id + 3);
-            array_add(*entity_tile_ids, canonical_tile_id + (cast(s32) context.world_cols));
+            array_add(*entity_tile_ids, canonical_tile_id + (cast(s32) context.world_cols) + 0);
             array_add(*entity_tile_ids, canonical_tile_id + (cast(s32) context.world_cols) + 1);
             array_add(*entity_tile_ids, canonical_tile_id + (cast(s32) context.world_cols) + 2);
             array_add(*entity_tile_ids, canonical_tile_id + (cast(s32) context.world_cols) + 3);
-            array_add(*entity_tile_ids, canonical_tile_id + cast(s32) (2 * context.world_cols));
+            array_add(*entity_tile_ids, canonical_tile_id + cast(s32) (2 * context.world_cols) + 0);
             array_add(*entity_tile_ids, canonical_tile_id + cast(s32) (2 * context.world_cols) + 1);
             array_add(*entity_tile_ids, canonical_tile_id + cast(s32) (2 * context.world_cols) + 2);
             array_add(*entity_tile_ids, canonical_tile_id + cast(s32) (2 * context.world_cols) + 3);
@@ -7214,6 +7222,7 @@ deal_with_nearby_enemies :: (dwarf: *Dwarf) -> DealWithNearbyEnemyResult {
     
     if detected {
         entity: *Entity;
+        tile_ids_to_target: [..] s32;
         if detected_goblin {
             entity = cast(*Entity) *goblin;
             tile_ids_to_target = tile_ids_to_goblin_target;
@@ -9149,11 +9158,11 @@ create_spider_queen :: (pos: Vector2) -> SpiderQueen {
     spider_queen_animated_sprite_reveal := spider_queen_animated_sprite_base;
     spider_queen_animated_sprite_reveal.first_frame = SPIDER_QUEEN_ANIMATION_REVEAL_START_FRAME;
     spider_queen_animated_sprite_reveal.frame_count = SPIDER_QUEEN_ANIMATION_REVEAL_FRAME_COUNT;
-    spider_queen_animated_sprite_reveal.active = true;
     
     spider_queen_animated_sprite_idle := spider_queen_animated_sprite_base;
     spider_queen_animated_sprite_idle.first_frame = SPIDER_QUEEN_ANIMATION_IDLE_START_FRAME;
     spider_queen_animated_sprite_idle.frame_count = SPIDER_QUEEN_ANIMATION_IDLE_FRAME_COUNT;
+    spider_queen_animated_sprite_idle.active = true;
 
     spider_queen_animated_sprite_attack_side := spider_queen_animated_sprite_base;
     spider_queen_animated_sprite_attack_side.first_frame = SPIDER_QUEEN_ANIMATION_ATTACK_SIDE_START_FRAME;
@@ -9167,9 +9176,9 @@ create_spider_queen :: (pos: Vector2) -> SpiderQueen {
     spider_queen_animated_sprite_attack_down.first_frame = SPIDER_QUEEN_ANIMATION_ATTACK_DOWN_START_FRAME;
     spider_queen_animated_sprite_attack_down.frame_count = SPIDER_QUEEN_ANIMATION_ATTACK_DOWN_FRAME_COUNT;
 
-    spider_queen_animated_sprite_summon := spider_queen_animated_sprite_base;
-    spider_queen_animated_sprite_summon.first_frame = SPIDER_QUEEN_ANIMATION_SUMMON_START_FRAME;
-    spider_queen_animated_sprite_summon.frame_count = SPIDER_QUEEN_ANIMATION_SUMMON_FRAME_COUNT;
+    // spider_queen_animated_sprite_summon := spider_queen_animated_sprite_base;
+    // spider_queen_animated_sprite_summon.first_frame = SPIDER_QUEEN_ANIMATION_SUMMON_START_FRAME;
+    // spider_queen_animated_sprite_summon.frame_count = SPIDER_QUEEN_ANIMATION_SUMMON_FRAME_COUNT;
 
     animations : [..] AnimatedSprite;
     
@@ -9178,17 +9187,20 @@ create_spider_queen :: (pos: Vector2) -> SpiderQueen {
     array_add(*animations, spider_queen_animated_sprite_attack_up);
     array_add(*animations, spider_queen_animated_sprite_attack_side);
     array_add(*animations, spider_queen_animated_sprite_attack_down);
-    array_add(*animations, spider_queen_animated_sprite_summon);
+    // array_add(*animations, spider_queen_animated_sprite_summon);
 
     spider_queen := SpiderQueen.{
         id        = spider_queen_id,
         pos       = pos,
         hp        = SPIDER_QUEEN_STARTING_HP,
-        state     = .REVEALING,
+        // TODO: setting this state seems to maybe not do anything, and it might just be coming from the active animation?
+        // I set the state here to .IDLE but the active animation above to .REVEALING, and the spider queen continually was
+        // in the .REVEALING state... weird.
+        state     = .IDLE,//.REVEALING,
         direction = .NORTH,
         animations = animations,
         attack_cooldown_ms = 0,
-        summon_cooldown_ms = SPIDER_QUEEN_SUMMON_COOLDOWN_MS,
+        summon_cooldown_ms = 0,//SPIDER_QUEEN_SUMMON_COOLDOWN_MS,
     };
 
     tile_id := get_tile_id_by_pos(pos);
@@ -11026,9 +11038,9 @@ reveal_cave_if_necessary :: (tile_id: s32, grant_points: bool, grant_gold: bool)
                     spider_queen_tile_pos := get_tile_pos_by_id(spider_queen_tile_id);
                     create_spider_queen(spider_queen_tile_pos);
                 } else {
-                    // TODO: Instead of picking spider_queen and then checking, check first.
+                    // TODO: Instead of picking spider queen and then checking, check first.
                     //
-                    // If this was marked to be a spider_queen cave but it was too small, try something else. 
+                    // If this was marked to be a spider queen cave but it was too small, try something else. 
                     reveal_cave_if_necessary(tile_id, grant_points, grant_gold);
                 }
             }
