@@ -1919,7 +1919,7 @@ update_and_draw_frame_round :: () {
     // Populate caches
     {
         for * dwarf: dwarves {
-            table_set(*tile_ids_to_dwarfs, get_entity_canonical_tile_id(dwarf), dwarf);
+            table_set(*tile_ids_to_dwarfs, entity_get_canonical_tile_id(dwarf), dwarf);
         }
         
         for * goblin: goblins {
@@ -1928,12 +1928,12 @@ update_and_draw_frame_round :: () {
             // tile (i.e. goblins couldn't move to tiles that another goblin was either moving from or to). However, I believe this is
             // causing problems with dwarf pathing. I'm going to make it only count the tiles that the goblins are moving to, like it
             // does for dwarves, and see how it goes.
-            table_set(*tile_ids_to_goblins, get_entity_canonical_tile_id(goblin), goblin);
+            table_set(*tile_ids_to_goblins, entity_get_canonical_tile_id(goblin), goblin);
         }
 
         // PERF: caching this might not even be faster
         for * outpost: outposts {
-            outpost_tile_id := get_entity_canonical_tile_id(outpost);
+            outpost_tile_id := entity_get_canonical_tile_id(outpost);
             table_set(*tile_ids_to_outposts, xx (outpost_tile_id + 0 * context.world_cols + 0), outpost);
             table_set(*tile_ids_to_outposts, xx (outpost_tile_id + 0 * context.world_cols + 1), outpost);
             table_set(*tile_ids_to_outposts, xx (outpost_tile_id + 0 * context.world_cols + 2), outpost);
@@ -1947,7 +1947,7 @@ update_and_draw_frame_round :: () {
         
         // PERF: caching this might not even be faster
         for * shaman: shamans {
-            shaman_tile_id := get_entity_canonical_tile_id(shaman);
+            shaman_tile_id := entity_get_canonical_tile_id(shaman);
             table_set(*tile_ids_to_shamans, xx (shaman_tile_id + 0 * context.world_cols + 0), shaman);
             table_set(*tile_ids_to_shamans, xx (shaman_tile_id + 0 * context.world_cols + 1), shaman);
             table_set(*tile_ids_to_shamans, xx (shaman_tile_id + 1 * context.world_cols + 0), shaman);
@@ -1956,7 +1956,7 @@ update_and_draw_frame_round :: () {
 
         // PERF: caching this might not even be faster
         for * spider_queen: spider_queens {
-            spider_queen_tile_id := get_entity_canonical_tile_id(spider_queen);
+            spider_queen_tile_id := entity_get_canonical_tile_id(spider_queen);
             table_set(*tile_ids_to_spider_queens, xx (spider_queen_tile_id + 0 * context.world_cols + 0), spider_queen);
             table_set(*tile_ids_to_spider_queens, xx (spider_queen_tile_id + 0 * context.world_cols + 1), spider_queen);
             table_set(*tile_ids_to_spider_queens, xx (spider_queen_tile_id + 1 * context.world_cols + 0), spider_queen);
@@ -3025,8 +3025,8 @@ update_and_draw_frame_round :: () {
                                         else if spider_queen_found then entity = cast(*Entity) *(spider_queens[spider_queen_index]);
                                         else assert_soft(false, "Dwarf % thought it detected an enemy, but actually didn't?", dwarf.id);
 
-                                        entity_canonical_tile_id := get_entity_canonical_tile_id(entity);
-                                        entity_tile_ids := get_entity_tile_ids(entity);
+                                        entity_canonical_tile_id := entity_get_canonical_tile_id(entity);
+                                        entity_tile_ids := entity_get_tile_ids(entity);
 
                                         if is_entity_cardinal_neighbor_of_other_entity(dwarf, entity) {
                                             assert_soft(dwarf.entity_id_attacking == entity.id, "Dwarf % thinks he's attacking entity % but really found entity %", dwarf.id, dwarf.entity_id_attacking, entity.id);
@@ -3139,7 +3139,7 @@ update_and_draw_frame_round :: () {
 
                         is_goblin_done_updating := false;
 
-                        goblin_tile_id := get_entity_canonical_tile_id(goblin);
+                        goblin_tile_id := entity_get_canonical_tile_id(goblin);
                         goblin_tile    := get_tile_by_id(goblin_tile_id);
 
                         // Kill goblin if touching liquid
@@ -3340,7 +3340,7 @@ update_and_draw_frame_round :: () {
                                                 swing_connected := rng <= GOBLIN_HIT_CHANCE;
 
                                                 if swing_connected {
-                                                    target_entity_canonical_tile_id := get_entity_canonical_tile_id(entity);
+                                                    tarentity_get_canonical_tile_id := entity_get_canonical_tile_id(entity);
 
                                                     entity_center := Vector2.{
                                                         entity.pos.x + TILEMAP_GENERAL_WORLD_WIDTH  * 0.5,
@@ -3614,7 +3614,7 @@ update_and_draw_frame_round :: () {
                                     swing_connected := rng <= SHAMAN_HIT_CHANCE;
 
                                     if swing_connected {
-                                        target_entity_canonical_tile_id := get_entity_canonical_tile_id(dwarf_to_damage_1);
+                                        tarentity_get_canonical_tile_id := entity_get_canonical_tile_id(dwarf_to_damage_1);
 
                                         // TODO: damage particles
 
@@ -3637,7 +3637,7 @@ update_and_draw_frame_round :: () {
                                     swing_connected := rng <= SHAMAN_HIT_CHANCE;
 
                                     if swing_connected {
-                                        target_entity_canonical_tile_id := get_entity_canonical_tile_id(dwarf_to_damage_2);
+                                        tarentity_get_canonical_tile_id := entity_get_canonical_tile_id(dwarf_to_damage_2);
 
                                         entity_center := Vector2.{
                                             dwarf_to_damage_2.pos.x + TILEMAP_GENERAL_WORLD_WIDTH  * 0.5,
@@ -3813,7 +3813,7 @@ update_and_draw_frame_round :: () {
                                     swing_connected := rng <= SPIDER_QUEEN_HIT_CHANCE;
 
                                     if swing_connected {
-                                        target_entity_canonical_tile_id := get_entity_canonical_tile_id(dwarf_to_damage_1);
+                                        tarentity_get_canonical_tile_id := entity_get_canonical_tile_id(dwarf_to_damage_1);
 
                                         // TODO: damage particles
 
@@ -3836,7 +3836,7 @@ update_and_draw_frame_round :: () {
                                     swing_connected := rng <= SPIDER_QUEEN_HIT_CHANCE;
 
                                     if swing_connected {
-                                        target_entity_canonical_tile_id := get_entity_canonical_tile_id(dwarf_to_damage_2);
+                                        tarentity_get_canonical_tile_id := entity_get_canonical_tile_id(dwarf_to_damage_2);
 
                                         entity_center := Vector2.{
                                             dwarf_to_damage_2.pos.x + TILEMAP_GENERAL_WORLD_WIDTH  * 0.5,
@@ -3998,7 +3998,7 @@ update_and_draw_frame_round :: () {
                         }
 
                         if particle.entity_id_to_follow > 0 {
-                            found, entity := get_entity_by_id(particle.entity_kind_to_follow, particle.entity_id_to_follow);
+                            found, entity := entity_get_by_id(particle.entity_kind_to_follow, particle.entity_id_to_follow);
                             if (found) {
                                 particle.position.x = entity.pos.x + particle.entity_to_follow_pos_delta.x;
                                 particle.position.y = entity.pos.y + particle.entity_to_follow_pos_delta.y;
@@ -5035,7 +5035,7 @@ update_and_draw_frame_round :: () {
                 if dwarf.state == .FIRED_BY_CANNON continue;
                 // Draw warnings onscreen
                 draw_warnings_onscreen :: (dwarf: Dwarf) {
-                    dwarf_tile_id := get_entity_canonical_tile_id(*dwarf);
+                    dwarf_tile_id := entity_get_canonical_tile_id(*dwarf);
 
                     dest     := get_world_rect_from_pos(dwarf.pos);
                     dest_pos := Vector2.{ dest.x, dest.y };
@@ -6167,7 +6167,7 @@ get_dwarf_warriors_assigned_to_outpost_that_are_present_at_outpost :: (outpost: 
     }
 
     for dwarf_id: outpost.dwarf_warrior_ids {
-        found, entity := get_entity_by_id(EntityKind.Dwarf, dwarf_id);
+        found, entity := entity_get_by_id(EntityKind.Dwarf, dwarf_id);
         assert_soft(found, "Expected to find dwarf warrior assigned to outpost");
         dwarf := cast(*Dwarf) entity;
 
@@ -6179,8 +6179,8 @@ get_dwarf_warriors_assigned_to_outpost_that_are_present_at_outpost :: (outpost: 
     return dwarf_warriors_present;
 }
 
-get_entity_canonical_tile_id :: (entity: *Entity) -> s32 {
-    entity_kind := get_entity_kind_from_type(entity.type);
+entity_get_canonical_tile_id :: (entity: *Entity) -> s32 {
+    entity_kind := entity_get_kind_from_type(entity.type);
     if #complete entity_kind == {
         case .Shaman;      #through;
         case .SpiderQueen; #through;
@@ -6205,10 +6205,10 @@ get_entity_canonical_tile_id :: (entity: *Entity) -> s32 {
     }
 }
 
-get_entity_tile_ids :: (entity: Entity) -> [..] s32 {
+entity_get_tile_ids :: (entity: Entity) -> [..] s32 {
     entity_tile_ids: [..] s32;
-    entity_kind := get_entity_kind_from_type(entity.type);
-    canonical_tile_id := get_entity_canonical_tile_id(*entity);
+    entity_kind := entity_get_kind_from_type(entity.type);
+    canonical_tile_id := entity_get_canonical_tile_id(*entity);
 
     if #complete entity_kind == {
         case .Shaman;
@@ -7148,7 +7148,7 @@ set_tile_ids_on_path :: (entity: *$T/interface Moveable, tile_ids: *[] s32) {
 }
 
 dwarf_warrior_patrol :: (dwarf: *Dwarf) -> continued_patrol: bool {
-    dwarf_tile_id := get_entity_canonical_tile_id(dwarf);
+    dwarf_tile_id := entity_get_canonical_tile_id(dwarf);
     tile_id_one_ahead := get_tile_id_one_ahead_in_direction(dwarf_tile_id, dwarf.direction);
     tile_id_to_move_to: s32 = 0;
 
@@ -7213,7 +7213,7 @@ DealWithNearbyEnemyResult :: enum {
 
 deal_with_nearby_enemies :: (dwarf: *Dwarf) -> DealWithNearbyEnemyResult {
     // TODO: assert dwarf is directly on tile, I think
-    dwarf_tile_id := get_entity_canonical_tile_id(dwarf);
+    dwarf_tile_id := entity_get_canonical_tile_id(dwarf);
     
     detected_goblin, goblin, tile_ids_to_goblin_target := detect_entity_within_radius(Goblin, dwarf_tile_id, 3, true, dwarf.id);
     detected_shaman, shaman, tile_ids_to_shaman_target := detect_entity_within_radius(Shaman, dwarf_tile_id, 3, true, dwarf.id);
@@ -7843,8 +7843,8 @@ is_tile_id_neighbor_of_tile_id_cardinal :: (my_tile_id: s32, your_tile_id: s32) 
 }
 
 is_entity_cardinal_neighbor_of_other_entity :: (entity_1: Entity, entity_2: Entity) -> bool {
-    entity_1_tile_ids := get_entity_tile_ids(entity_1);
-    entity_2_tile_ids := get_entity_tile_ids(entity_2);
+    entity_1_tile_ids := entity_get_tile_ids(entity_1);
+    entity_2_tile_ids := entity_get_tile_ids(entity_2);
     for entity_1_tile_id: entity_1_tile_ids {
         for entity_2_tile_id: entity_2_tile_ids {
             if is_tile_id_neighbor_of_tile_id_cardinal(entity_1_tile_id, entity_2_tile_id) {
@@ -7859,7 +7859,7 @@ taunt_dwarf :: (dwarf_id: s32, taunter_tile_id: s32) {
     found, dwarf_index := table_find(*dwarf_id_to_index, dwarf_id);
     assert(found);
     
-    dwarf_tile_id := get_entity_canonical_tile_id(*(dwarves[dwarf_index]));
+    dwarf_tile_id := entity_get_canonical_tile_id(*(dwarves[dwarf_index]));
     direction_to_face_taunter : Direction;
     if      taunter_tile_id == dwarf_tile_id - xx context.world_rows direction_to_face_taunter = .NORTH;
     else if taunter_tile_id == dwarf_tile_id + xx context.world_rows direction_to_face_taunter = .SOUTH;
@@ -11266,7 +11266,7 @@ set_entity_id_to_index :: ($T: Type) #expand
     else assert(false); // TODO: what if we didn't need this somehow
 }
 
-get_entity_kind_from_type :: (entity_type: Type) -> EntityKind {
+entity_get_kind_from_type :: (entity_type: Type) -> EntityKind {
     if entity_type == {
         case Outpost;     return .Outpost;
         case Dwarf;       return .Dwarf;
@@ -11280,7 +11280,7 @@ get_entity_kind_from_type :: (entity_type: Type) -> EntityKind {
 }
 
 // TODO: infer return type or bake it or whatever
-get_entity_by_id :: (entity_kind: EntityKind, id: s32) -> (found: bool, entity: *Entity)
+entity_get_by_id :: (entity_kind: EntityKind, id: s32) -> (found: bool, entity: *Entity)
 {
     entity_id_to_index : Table(s32, s64);
     if #complete entity_kind == {
@@ -11295,12 +11295,12 @@ get_entity_by_id :: (entity_kind: EntityKind, id: s32) -> (found: bool, entity: 
 
     if !found return false, null;
 
-    entity := get_entity_by_index(entity_kind, index);
+    entity := entity_get_by_index(entity_kind, index);
     
     return found, entity;
 }
 
-get_entity_by_index :: (entity_kind: EntityKind, index: s64) -> *Entity
+entity_get_by_index :: (entity_kind: EntityKind, index: s64) -> *Entity
 {
     if #complete entity_kind == {
         case .Outpost;     return *(outposts[index]);
