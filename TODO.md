@@ -18,6 +18,7 @@
 # Core gameplay
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 
+- Cave ground should be a different color based on boss spawn
 - Particle for arrows being destroyed
 - Draw outpost health on hover
 - Don't move camera if outpost menu open
