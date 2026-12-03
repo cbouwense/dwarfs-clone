@@ -3750,7 +3750,7 @@ update_and_draw_frame_round :: () {
 
                             if it_index == xx SpiderQueenAnimation.REVEAL {
                                 if animation_will_play_last_frame_this_frame {
-                                    spider_queen_transition_state(spider_queen, .REVEALING);
+                                    spider_queen_transition_state(spider_queen, .IDLE);
                                     entity_set_active_animation(spider_queen, xx SpiderQueenAnimation.IDLE);
                                 }
                             }
@@ -9164,11 +9164,11 @@ create_spider_queen :: (pos: Vector2) -> SpiderQueen {
     spider_queen_animated_sprite_reveal := spider_queen_animated_sprite_base;
     spider_queen_animated_sprite_reveal.first_frame = SPIDER_QUEEN_ANIMATION_REVEAL_START_FRAME;
     spider_queen_animated_sprite_reveal.frame_count = SPIDER_QUEEN_ANIMATION_REVEAL_FRAME_COUNT;
+    spider_queen_animated_sprite_reveal.active = true;
     
     spider_queen_animated_sprite_idle := spider_queen_animated_sprite_base;
     spider_queen_animated_sprite_idle.first_frame = SPIDER_QUEEN_ANIMATION_IDLE_START_FRAME;
     spider_queen_animated_sprite_idle.frame_count = SPIDER_QUEEN_ANIMATION_IDLE_FRAME_COUNT;
-    spider_queen_animated_sprite_idle.active = true;
 
     spider_queen_animated_sprite_attack_side := spider_queen_animated_sprite_base;
     spider_queen_animated_sprite_attack_side.first_frame = SPIDER_QUEEN_ANIMATION_ATTACK_SIDE_START_FRAME;
@@ -9202,7 +9202,7 @@ create_spider_queen :: (pos: Vector2) -> SpiderQueen {
         // TODO: setting this state seems to maybe not do anything, and it might just be coming from the active animation?
         // I set the state here to .IDLE but the active animation above to .REVEALING, and the spider queen continually was
         // in the .REVEALING state... weird.
-        state     = .IDLE,//.REVEALING,
+        state     = .REVEALING,
         direction = .NORTH,
         animations = animations,
         attack_cooldown_ms = 0,
