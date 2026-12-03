@@ -9,6 +9,7 @@
 - Testing
     - need a better way of testing out little chunks of the code, other than booting up the entire game and repro'ing the situation
         - perhaps a way to create and then save scenarios
+- Not name everything with fucking TILEMAP_ lol
 
 ## Explore / consider
 

@@ -756,8 +756,8 @@ OUTLINE_SPRITE_SOURCE_COL_4_BY_3 :: 13.0;
 TILEMAP_SOURCE_RECT_OUTLINE_4_BY_3 := Rectangle.{
     OUTLINE_SPRITE_SOURCE_COL_4_BY_3 * TILEMAP_GENERAL_TILE_WIDTH,
     OUTLINE_SPRITE_SOURCE_ROW_4_BY_3 * TILEMAP_GENERAL_TILE_HEIGHT,
-    TILEMAP_OUTPOST_WORLD_WIDTH,
-    TILEMAP_OUTPOST_WORLD_HEIGHT,
+    TILEMAP_GENERAL_TILE_WIDTH * 4,
+    TILEMAP_GENERAL_TILE_WIDTH * 3,
 };
 
 OUTPOST_MENU_SPRITE_SOURCE_ROW_3_BY_3 :: 4.0;
@@ -835,23 +835,23 @@ TILEMAP_SHAMAN_TILE_PADDING_Y :: 4;
 SHAMAN_SCALE_FACTOR           :: 2;
 SHAMAN_SCALE_X                :: SHAMAN_SCALE_FACTOR * TILEMAP_SHAMAN_TILE_WIDTH  / TILEMAP_GENERAL_TILE_WIDTH;
 SHAMAN_SCALE_Y                :: SHAMAN_SCALE_FACTOR * TILEMAP_SHAMAN_TILE_HEIGHT / TILEMAP_GENERAL_TILE_HEIGHT;
-TILEMAP_SHAMAN_WORLD_WIDTH  :: 2;
-TILEMAP_SHAMAN_WORLD_HEIGHT :: 2;
+TILEMAP_SHAMAN_WORLD_WIDTH  :: TILEMAP_GENERAL_WORLD_WIDTH  * 2;
+TILEMAP_SHAMAN_WORLD_HEIGHT :: TILEMAP_GENERAL_WORLD_HEIGHT * 2;
 TILEMAP_SHAMAN_WORLD_WIDTH_SCALED  :: TILEMAP_GENERAL_WORLD_WIDTH  * SHAMAN_SCALE_X;
 TILEMAP_SHAMAN_WORLD_HEIGHT_SCALED :: TILEMAP_GENERAL_WORLD_HEIGHT * SHAMAN_SCALE_Y;
 
 // TODO: make these less confusing (wtf is padding and scale factor?)
 TILEMAP_SPIDER_QUEEN_TILE_WIDTH     :: 128;
 TILEMAP_SPIDER_QUEEN_TILE_HEIGHT    :: 96;
-TILEMAP_SPIDER_QUEEN_TILE_PADDING_X :: 48;
-TILEMAP_SPIDER_QUEEN_TILE_PADDING_Y :: 8;
+TILEMAP_SPIDER_QUEEN_TILE_PADDING_X :: 56;
+TILEMAP_SPIDER_QUEEN_TILE_PADDING_Y :: 34;
 SPIDER_QUEEN_SCALE_FACTOR           :: 2;
 SPIDER_QUEEN_SCALE_X                :: SPIDER_QUEEN_SCALE_FACTOR * TILEMAP_SPIDER_QUEEN_TILE_WIDTH  / TILEMAP_GENERAL_TILE_WIDTH;
 SPIDER_QUEEN_SCALE_Y                :: SPIDER_QUEEN_SCALE_FACTOR * TILEMAP_SPIDER_QUEEN_TILE_HEIGHT / TILEMAP_GENERAL_TILE_HEIGHT;
-TILEMAP_SPIDER_QUEEN_WORLD_WIDTH  :: 4;
-TILEMAP_SPIDER_QUEEN_WORLD_HEIGHT :: 3;
-TILEMAP_SPIDER_QUEEN_WORLD_WIDTH_SCALED    :: TILEMAP_GENERAL_WORLD_WIDTH  * SPIDER_QUEEN_SCALE_X;
-TILEMAP_SPIDER_QUEEN_WORLD_HEIGHT_SCALED   :: TILEMAP_GENERAL_WORLD_HEIGHT * SPIDER_QUEEN_SCALE_Y;
+TILEMAP_SPIDER_QUEEN_WORLD_WIDTH  :: TILEMAP_GENERAL_WORLD_WIDTH  * 4;
+TILEMAP_SPIDER_QUEEN_WORLD_HEIGHT :: TILEMAP_GENERAL_WORLD_HEIGHT * 3;
+TILEMAP_SPIDER_QUEEN_WORLD_WIDTH_SCALED  :: TILEMAP_GENERAL_WORLD_WIDTH  * SPIDER_QUEEN_SCALE_X;
+TILEMAP_SPIDER_QUEEN_WORLD_HEIGHT_SCALED :: TILEMAP_GENERAL_WORLD_HEIGHT * SPIDER_QUEEN_SCALE_Y;
 
 PARTICLE_TEXT_SIZE :: 20;
 
@@ -4739,13 +4739,9 @@ update_and_draw_frame_round :: () {
                             if !anim.active continue;
                             found = true;
 
-                            // sprite_dest := Vector2.{
-                            //     spider_queen.pos.x - TILEMAP_SPIDER_QUEEN_WORLD_WIDTH  * TILEMAP_SPIDER_QUEEN_TILE_PADDING_X,
-                            //     spider_queen.pos.y - TILEMAP_SPIDER_QUEEN_WORLD_HEIGHT * TILEMAP_SPIDER_QUEEN_TILE_PADDING_Y,
-                            // };
                             sprite_dest := Vector2.{
-                                spider_queen.pos.x,
-                                spider_queen.pos.y,
+                                spider_queen.pos.x - TILEMAP_SPIDER_QUEEN_TILE_PADDING_X,
+                                spider_queen.pos.y - TILEMAP_SPIDER_QUEEN_TILE_PADDING_Y,
                             };
 
                             spider_queen_tile_id := get_tile_id_by_pos(spider_queen.pos);
@@ -5306,6 +5302,8 @@ update_and_draw_frame_round :: () {
                 }
 
                 {
+                    // TODO: somehow make this generated or automatic
+                    //
                     // Draw hovered dwarf
                     for dwarf: dwarves {
                         if CheckCollisionPointRec(context.mouse_pos_in_world, Rectangle.{ dwarf.pos.x, dwarf.pos.y, TILEMAP_GENERAL_WORLD_WIDTH, TILEMAP_GENERAL_WORLD_HEIGHT }) {
@@ -5321,7 +5319,7 @@ update_and_draw_frame_round :: () {
 
                     for outpost: outposts_to_draw_this_frame {
                         if context.metagame.debug_mode {
-                            if CheckCollisionPointRec(context.mouse_pos_in_world, Rectangle.{ outpost.pos.x, outpost.pos.y, TILEMAP_GENERAL_WORLD_WIDTH * 3, TILEMAP_GENERAL_WORLD_HEIGHT * 3 }) {
+                            if CheckCollisionPointRec(context.mouse_pos_in_world, Rectangle.{ outpost.pos.x, outpost.pos.y, TILEMAP_OUTPOST_WORLD_WIDTH, TILEMAP_OUTPOST_WORLD_HEIGHT }) {
                                 debug_with_raylib_draw_text(outpost, 10, *debug_text_y);
                             }
                         }
@@ -5329,7 +5327,7 @@ update_and_draw_frame_round :: () {
 
                     for shaman: shamans_to_draw_this_frame {
                         if context.metagame.debug_mode {
-                            if CheckCollisionPointRec(context.mouse_pos_in_world, Rectangle.{ shaman.pos.x, shaman.pos.y, TILEMAP_GENERAL_WORLD_WIDTH * 2, TILEMAP_GENERAL_WORLD_HEIGHT * 2 }) {
+                            if CheckCollisionPointRec(context.mouse_pos_in_world, Rectangle.{ shaman.pos.x, shaman.pos.y, TILEMAP_SHAMAN_WORLD_WIDTH, TILEMAP_SHAMAN_WORLD_HEIGHT }) {
                                 debug_with_raylib_draw_text(shaman, 10, *debug_text_y);
                             }
                         }
@@ -5337,7 +5335,7 @@ update_and_draw_frame_round :: () {
 
                     for spider_queen: spider_queens_to_draw_this_frame {
                         if context.metagame.debug_mode {
-                            if CheckCollisionPointRec(context.mouse_pos_in_world, Rectangle.{ spider_queen.pos.x, spider_queen.pos.y, TILEMAP_GENERAL_WORLD_WIDTH * 2, TILEMAP_GENERAL_WORLD_HEIGHT * 2 }) {
+                            if CheckCollisionPointRec(context.mouse_pos_in_world, Rectangle.{ spider_queen.pos.x, spider_queen.pos.y, TILEMAP_SPIDER_QUEEN_WORLD_WIDTH, TILEMAP_SPIDER_QUEEN_WORLD_HEIGHT }) {
                                 debug_with_raylib_draw_text(spider_queen, 10, *debug_text_y);
                             }
                         }
