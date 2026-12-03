@@ -750,6 +750,16 @@ TILEMAP_SOURCE_RECT_OUTLINE_3_BY_3 := Rectangle.{
     TILEMAP_OUTPOST_WORLD_HEIGHT,
 };
 
+OUTLINE_SPRITE_SOURCE_ROW_4_BY_3 :: 2.0;
+OUTLINE_SPRITE_SOURCE_COL_4_BY_3 :: 13.0;
+
+TILEMAP_SOURCE_RECT_OUTLINE_4_BY_3 := Rectangle.{
+    OUTLINE_SPRITE_SOURCE_COL_4_BY_3 * TILEMAP_GENERAL_TILE_WIDTH,
+    OUTLINE_SPRITE_SOURCE_ROW_4_BY_3 * TILEMAP_GENERAL_TILE_HEIGHT,
+    TILEMAP_OUTPOST_WORLD_WIDTH,
+    TILEMAP_OUTPOST_WORLD_HEIGHT,
+};
+
 OUTPOST_MENU_SPRITE_SOURCE_ROW_3_BY_3 :: 4.0;
 OUTPOST_MENU_SPRITE_SOURCE_COL_3_BY_3 :: 10.0;
 
@@ -825,8 +835,10 @@ TILEMAP_SHAMAN_TILE_PADDING_Y :: 4;
 SHAMAN_SCALE_FACTOR           :: 2;
 SHAMAN_SCALE_X                :: SHAMAN_SCALE_FACTOR * TILEMAP_SHAMAN_TILE_WIDTH  / TILEMAP_GENERAL_TILE_WIDTH;
 SHAMAN_SCALE_Y                :: SHAMAN_SCALE_FACTOR * TILEMAP_SHAMAN_TILE_HEIGHT / TILEMAP_GENERAL_TILE_HEIGHT;
-TILEMAP_SHAMAN_WORLD_WIDTH    :: TILEMAP_GENERAL_WORLD_WIDTH  * SHAMAN_SCALE_X;
-TILEMAP_SHAMAN_WORLD_HEIGHT   :: TILEMAP_GENERAL_WORLD_HEIGHT * SHAMAN_SCALE_Y;
+TILEMAP_SHAMAN_WORLD_WIDTH  :: 2;
+TILEMAP_SHAMAN_WORLD_HEIGHT :: 2;
+TILEMAP_SHAMAN_WORLD_WIDTH_SCALED  :: TILEMAP_GENERAL_WORLD_WIDTH  * SHAMAN_SCALE_X;
+TILEMAP_SHAMAN_WORLD_HEIGHT_SCALED :: TILEMAP_GENERAL_WORLD_HEIGHT * SHAMAN_SCALE_Y;
 
 // TODO: make these less confusing (wtf is padding and scale factor?)
 TILEMAP_SPIDER_QUEEN_TILE_WIDTH     :: 128;
@@ -836,8 +848,10 @@ TILEMAP_SPIDER_QUEEN_TILE_PADDING_Y :: 8;
 SPIDER_QUEEN_SCALE_FACTOR           :: 2;
 SPIDER_QUEEN_SCALE_X                :: SPIDER_QUEEN_SCALE_FACTOR * TILEMAP_SPIDER_QUEEN_TILE_WIDTH  / TILEMAP_GENERAL_TILE_WIDTH;
 SPIDER_QUEEN_SCALE_Y                :: SPIDER_QUEEN_SCALE_FACTOR * TILEMAP_SPIDER_QUEEN_TILE_HEIGHT / TILEMAP_GENERAL_TILE_HEIGHT;
-TILEMAP_SPIDER_QUEEN_WORLD_WIDTH    :: TILEMAP_GENERAL_WORLD_WIDTH  * SPIDER_QUEEN_SCALE_X;
-TILEMAP_SPIDER_QUEEN_WORLD_HEIGHT   :: TILEMAP_GENERAL_WORLD_HEIGHT * SPIDER_QUEEN_SCALE_Y;
+TILEMAP_SPIDER_QUEEN_WORLD_WIDTH  :: 4;
+TILEMAP_SPIDER_QUEEN_WORLD_HEIGHT :: 3;
+TILEMAP_SPIDER_QUEEN_WORLD_WIDTH_SCALED    :: TILEMAP_GENERAL_WORLD_WIDTH  * SPIDER_QUEEN_SCALE_X;
+TILEMAP_SPIDER_QUEEN_WORLD_HEIGHT_SCALED   :: TILEMAP_GENERAL_WORLD_HEIGHT * SPIDER_QUEEN_SCALE_Y;
 
 PARTICLE_TEXT_SIZE :: 20;
 
@@ -4704,8 +4718,8 @@ update_and_draw_frame_round :: () {
                             sprite_draw(
                                 anim,
                                 sprite_dest,
-                                xx TILEMAP_SHAMAN_WORLD_WIDTH,
-                                xx TILEMAP_SHAMAN_WORLD_HEIGHT,
+                                xx TILEMAP_SHAMAN_WORLD_WIDTH_SCALED,
+                                xx TILEMAP_SHAMAN_WORLD_HEIGHT_SCALED,
                                 TILEMAP_SHAMAN_TILE_WIDTH,
                                 TILEMAP_SHAMAN_TILE_HEIGHT,
                                 shaman.is_facing_left,
@@ -4771,8 +4785,8 @@ update_and_draw_frame_round :: () {
                             sprite_draw(
                                 anim,
                                 sprite_dest,
-                                xx TILEMAP_SPIDER_QUEEN_WORLD_WIDTH,
-                                xx TILEMAP_SPIDER_QUEEN_WORLD_HEIGHT,
+                                xx TILEMAP_SPIDER_QUEEN_WORLD_WIDTH_SCALED,
+                                xx TILEMAP_SPIDER_QUEEN_WORLD_HEIGHT_SCALED,
                                 TILEMAP_SPIDER_QUEEN_TILE_WIDTH,
                                 TILEMAP_SPIDER_QUEEN_TILE_HEIGHT,
                                 spider_queen.is_facing_left,
@@ -4839,7 +4853,7 @@ update_and_draw_frame_round :: () {
                         else if hovering_over_spider_queen {
                             spider_queen_dest_rect := entity_get_rect(spider_queen);
 
-                            DrawTexturePro(tilemap_texture_general, TILEMAP_SOURCE_RECT_OUTLINE_2_BY_2, spider_queen_dest_rect, Vector2.{0,0}, 0.0, RED);
+                            DrawTexturePro(tilemap_texture_general, TILEMAP_SOURCE_RECT_OUTLINE_4_BY_3, spider_queen_dest_rect, Vector2.{0,0}, 0.0, RED);
                         }
                         else {
                             // TODO: red over enemies and such
@@ -9199,9 +9213,6 @@ create_spider_queen :: (pos: Vector2) -> SpiderQueen {
         id        = spider_queen_id,
         pos       = pos,
         hp        = SPIDER_QUEEN_STARTING_HP,
-        // TODO: setting this state seems to maybe not do anything, and it might just be coming from the active animation?
-        // I set the state here to .IDLE but the active animation above to .REVEALING, and the spider queen continually was
-        // in the .REVEALING state... weird.
         state     = .REVEALING,
         direction = .NORTH,
         animations = animations,
@@ -11025,7 +11036,7 @@ reveal_cave_if_necessary :: (tile_id: s32, grant_points: bool, grant_gold: bool)
             case .SHAMAN; {
                 create_alert(.SHAMAN, get_tile_pos_by_id(tile_id));
 
-                is_cave_eligible_for_shaman, shaman_tile_id := do_tile_ids_form_a_2_by_2_square_somewhere_between_them(cave_tile_ids);
+                is_cave_eligible_for_shaman, shaman_tile_id := do_tile_ids_form_a_rectangle_somewhere_within_them(cave_tile_ids, 2, 2);
                 if is_cave_eligible_for_shaman {
                     shaman_tile_pos := get_tile_pos_by_id(shaman_tile_id);
                     create_shaman(shaman_tile_pos);
@@ -11039,7 +11050,7 @@ reveal_cave_if_necessary :: (tile_id: s32, grant_points: bool, grant_gold: bool)
             case .SPIDER_QUEEN; {
                 create_alert(.SPIDER_QUEEN, get_tile_pos_by_id(tile_id));
 
-                is_cave_eligible_for_spider_queen, spider_queen_tile_id := do_tile_ids_form_a_2_by_2_square_somewhere_between_them(cave_tile_ids);
+                is_cave_eligible_for_spider_queen, spider_queen_tile_id := do_tile_ids_form_a_rectangle_somewhere_within_them(cave_tile_ids, 4, 3);
                 if is_cave_eligible_for_spider_queen {
                     spider_queen_tile_pos := get_tile_pos_by_id(spider_queen_tile_id);
                     create_spider_queen(spider_queen_tile_pos);
@@ -11056,31 +11067,30 @@ reveal_cave_if_necessary :: (tile_id: s32, grant_points: bool, grant_gold: bool)
     return neighbor_is_unrevealed_cave, cave_type;
 }
 
-// TODO: this is the turbo retarded way of doing this
-// TODO: this only answers the question of is there a 2 by 2 square; it might be nice to know how many there are.
-do_tile_ids_form_a_2_by_2_square_somewhere_between_them :: (tile_ids: [..] s32) -> (do_they_have_the_2_by_2: bool, tile_id_of_top_left_of_2_by_2: s32) {
-    if tile_ids.count < 4 return false, 0;
+// TODO: it might be nice to know how many there are / get all of them.
+do_tile_ids_form_a_rectangle_somewhere_within_them :: (tile_ids: [..] s32, size_x: int, size_y: int) -> (do_they_have_the_rectangle: bool, tile_id_of_top_left_of_rectangle: s32) {
+    rectangle_area := size_x * size_y;
     tile_ids_to_check_as_top_left_corner := array_copy(tile_ids);
-    while tile_ids_to_check_as_top_left_corner.count > 4 {
+    while tile_ids_to_check_as_top_left_corner.count > rectangle_area {
         // Take the last element of the ids to check as our next potential top left corner.
         potential_top_left_tile_id := tile_ids_to_check_as_top_left_corner[tile_ids_to_check_as_top_left_corner.count - 1];
         
-        // search for top right corner (just one to the right)
-        corresponding_top_right_tile_id_found := array_find(tile_ids, potential_top_left_tile_id + 1);
+        // search for top right corner tile
+        corresponding_top_right_tile_id_found := array_find(tile_ids, potential_top_left_tile_id + xx (size_x - 1));
         if !corresponding_top_right_tile_id_found {
             tile_ids_to_check_as_top_left_corner.count -= 1;
             continue;
         }
 
-        // search for bottom left corner (just one below)
-        corresponding_bottom_left_tile_id_found := array_find(tile_ids, potential_top_left_tile_id + xx context.world_cols);
+        // search for bottom left corner
+        corresponding_bottom_left_tile_id_found := array_find(tile_ids, potential_top_left_tile_id + xx ((size_y - 1) * context.world_cols));
         if !corresponding_bottom_left_tile_id_found {
             tile_ids_to_check_as_top_left_corner.count -= 1;
             continue;
         }
 
-        // search for bottom right corner (one to the right and down)
-        corresponding_bottom_right_tile_id_found := array_find(tile_ids, potential_top_left_tile_id + xx context.world_cols + 1);
+        // search for bottom right corner
+        corresponding_bottom_right_tile_id_found := array_find(tile_ids, potential_top_left_tile_id + xx (((size_y - 1) * context.world_cols) + (size_x - 1)));
         if !corresponding_bottom_right_tile_id_found {
             tile_ids_to_check_as_top_left_corner.count -= 1;
             continue;

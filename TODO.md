@@ -18,6 +18,7 @@
 # Core gameplay
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 
+- Boss drop shadows
 - Cave ground should be a different color based on boss spawn
 - Particle for arrows being destroyed
 - Draw outpost health on hover
