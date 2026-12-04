@@ -1484,6 +1484,91 @@ main :: () {
 
 // Functions
 
+spider_queen_attack :: (spider_queen: SpiderQueen) {
+    dwarves_to_damage: [..] *Dwarf;
+    tile_ids_to_damage := spider_queen_get_tile_ids_to_damage(spider_queen, spider_queen.direction);
+    for tile_id: tile_ids_to_damage {
+        dwarf_to_damage_found, dwarf_to_damage := table_find(*tile_ids_to_dwarfs, tile_id);
+        if dwarf_to_damage_found then array_add(*dwarves_to_damage, dwarf_to_damage);
+    }
+
+    for dwarf: dwarves_to_damage {
+        // Hit check
+        rng := random_get_within_range(0, 1);
+        swing_connected := rng <= SPIDER_QUEEN_HIT_CHANCE;
+
+        if swing_connected {
+            dwarf_tile_id := entity_get_canonical_tile_id(dwarf);
+
+            // TODO: damage particles
+
+            // TODO: generic entity damage function
+            dwarf.hp -= SPIDER_QUEEN_ATTACK_DAMAGE_PER_SWING;
+
+            if dwarf.hp <= 0 {
+                kill_dwarf_by_id(dwarf.id);
+
+                // TODO: summon spider queen summon
+                // spider_queen_transition_state(spider_queen, .SUMMONING);
+            }
+        } else {
+            particle_create_miss_text(Vector2.{ dwarf.pos.x, dwarf.pos.y + TILEMAP_GENERAL_WORLD_HEIGHT * 0.5 });
+        }
+    }
+}
+
+spider_queen_get_tile_ids_to_damage :: (spider_queen: SpiderQueen, direction: Direction) -> [..] s32 {
+    assert_soft(direction_is_cardinal(direction), "Expected a cardinal direction, but got %", spider_queen.direction);
+
+    spider_queen_tile_id := entity_get_canonical_tile_id(spider_queen);
+    tile_ids_to_damage: [..] s32;
+    tile_ids_to_damage.allocator = temp;
+
+    if direction == {
+        case .NORTH;
+            tile_id_to_damage_1 := spider_queen_tile_id - cast(s32) context.world_cols;
+            array_add(*tile_ids_to_damage, tile_id_to_damage_1 + 0);
+            array_add(*tile_ids_to_damage, tile_id_to_damage_1 + 1);
+            array_add(*tile_ids_to_damage, tile_id_to_damage_1 + 2);
+            array_add(*tile_ids_to_damage, tile_id_to_damage_1 + 3);
+            array_add(*tile_ids_to_damage, tile_id_to_damage_1 + 0 - cast(s32) context.world_cols);
+            array_add(*tile_ids_to_damage, tile_id_to_damage_1 + 1 - cast(s32) context.world_cols);
+            array_add(*tile_ids_to_damage, tile_id_to_damage_1 + 2 - cast(s32) context.world_cols);
+            array_add(*tile_ids_to_damage, tile_id_to_damage_1 + 3 - cast(s32) context.world_cols);
+
+        case .SOUTH;
+            tile_id_to_damage_1 := spider_queen_tile_id + (3 * cast(s32) context.world_cols);
+            array_add(*tile_ids_to_damage, tile_id_to_damage_1 + 0);
+            array_add(*tile_ids_to_damage, tile_id_to_damage_1 + 1);
+            array_add(*tile_ids_to_damage, tile_id_to_damage_1 + 2);
+            array_add(*tile_ids_to_damage, tile_id_to_damage_1 + 3);
+            array_add(*tile_ids_to_damage, tile_id_to_damage_1 + 0 + cast(s32) context.world_cols);
+            array_add(*tile_ids_to_damage, tile_id_to_damage_1 + 1 + cast(s32) context.world_cols);
+            array_add(*tile_ids_to_damage, tile_id_to_damage_1 + 2 + cast(s32) context.world_cols);
+            array_add(*tile_ids_to_damage, tile_id_to_damage_1 + 3 + cast(s32) context.world_cols);
+
+        case .EAST;
+            tile_id_to_damage_1 := spider_queen_tile_id + 4;
+            array_add(*tile_ids_to_damage, tile_id_to_damage_1 + 0);
+            array_add(*tile_ids_to_damage, tile_id_to_damage_1 + 1);
+            array_add(*tile_ids_to_damage, tile_id_to_damage_1 + 0 + cast(s32) context.world_cols);
+            array_add(*tile_ids_to_damage, tile_id_to_damage_1 + 1 + cast(s32) context.world_cols);
+            array_add(*tile_ids_to_damage, tile_id_to_damage_1 + 0 + 2 * cast(s32) context.world_cols);
+            array_add(*tile_ids_to_damage, tile_id_to_damage_1 + 1 + 2 * cast(s32) context.world_cols);
+
+        case .WEST;
+            tile_id_to_damage_1 := spider_queen_tile_id - 1;
+            array_add(*tile_ids_to_damage, tile_id_to_damage_1 - 0);
+            array_add(*tile_ids_to_damage, tile_id_to_damage_1 - 1);
+            array_add(*tile_ids_to_damage, tile_id_to_damage_1 - 0 + cast(s32) context.world_cols);
+            array_add(*tile_ids_to_damage, tile_id_to_damage_1 - 1 + cast(s32) context.world_cols);
+            array_add(*tile_ids_to_damage, tile_id_to_damage_1 - 0 + 2 * cast(s32) context.world_cols);
+            array_add(*tile_ids_to_damage, tile_id_to_damage_1 - 1 + 2 * cast(s32) context.world_cols);
+    }
+
+    return tile_ids_to_damage;
+}
+
 get_chunk_by_tile_id :: (tile_id: s32) -> *Chunk {
     assert(tile_id > 0);
     assert(tile_id <= context.world_rows * context.world_cols);
@@ -3683,44 +3768,46 @@ update_and_draw_frame_round :: () {
                 update_spider_queens :: () {
                     for *spider_queen: spider_queens {
                         spider_queen_tile_id := get_tile_id_by_pos(spider_queen.pos);
+                        tile_ids_to_check_for_dwarves_north := spider_queen_get_tile_ids_to_damage(spider_queen, .NORTH);
+                        tile_ids_to_check_for_dwarves_south := spider_queen_get_tile_ids_to_damage(spider_queen, .SOUTH);
+                        tile_ids_to_check_for_dwarves_east  := spider_queen_get_tile_ids_to_damage(spider_queen, .EAST);
+                        tile_ids_to_check_for_dwarves_west  := spider_queen_get_tile_ids_to_damage(spider_queen, .WEST);
 
-                        // TODO: extract this
-                        //
                         // Regardless of state, if there are dwarves neighboring you, turn and attack them,
                         // with the one exception of revealing.
                         if spider_queen.state != .REVEALING {
-                            // TODO: check if these are right
-                            tile_id_deltas_to_check_for_dwarves_relative_to_spider_queen_tile := Vector2.[
-                                // NORTH
-                                Vector2.{  0, xx (-1 * context.world_cols) },
-                                Vector2.{  1, xx (-1 * context.world_cols) },
-                                // SOUTH
-                                Vector2.{  1, xx ( 2 * context.world_cols) },
-                                Vector2.{  0, xx ( 2 * context.world_cols) },
-                                // EAST
-                                Vector2.{  2, xx ( 0 * context.world_cols) },
-                                Vector2.{  2, xx ( 1 * context.world_cols) },
-                                // WEST
-                                Vector2.{ -1, xx ( 0 * context.world_cols) },
-                                Vector2.{ -1, xx ( 1 * context.world_cols) },
-                            ];
-
                             found_dwarves_to_attack := false;
 
-                            for tile_id_deltas_to_check_for_dwarves_relative_to_spider_queen_tile {
-                                neighbor_tile_id := spider_queen_tile_id + cast(s32) it.x + cast(s32) it.y;
-                                neighbor_has_dwarf := table_find(*tile_ids_to_dwarfs, neighbor_tile_id);
+                            for tile_id: tile_ids_to_check_for_dwarves_north {
+                                neighbor_has_dwarf := table_find(*tile_ids_to_dwarfs, tile_id);
                                 if neighbor_has_dwarf {
                                     found_dwarves_to_attack = true;
-
-                                    if it_index == 0 || it_index == 1 then spider_queen.direction = .NORTH;
-                                    if it_index == 2 || it_index == 3 then spider_queen.direction = .SOUTH;
-                                    if it_index == 4 || it_index == 5 then spider_queen.direction = .EAST;
-                                    if it_index == 6 || it_index == 7 then spider_queen.direction = .WEST;
-
-                                    spider_queen_transition_state(spider_queen, .ATTACKING);
+                                    spider_queen.direction = .NORTH;
                                 }
                             }
+                            for tile_id: tile_ids_to_check_for_dwarves_south {
+                                neighbor_has_dwarf := table_find(*tile_ids_to_dwarfs, tile_id);
+                                if neighbor_has_dwarf {
+                                    found_dwarves_to_attack = true;
+                                    spider_queen.direction = .SOUTH;
+                                }
+                            }
+                            for tile_id: tile_ids_to_check_for_dwarves_north {
+                                neighbor_has_dwarf := table_find(*tile_ids_to_dwarfs, tile_id);
+                                if neighbor_has_dwarf {
+                                    found_dwarves_to_attack = true;
+                                    spider_queen.direction = .EAST;
+                                }
+                            }
+                            for tile_id: tile_ids_to_check_for_dwarves_north {
+                                neighbor_has_dwarf := table_find(*tile_ids_to_dwarfs, tile_id);
+                                if neighbor_has_dwarf {
+                                    found_dwarves_to_attack = true;
+                                    spider_queen.direction = .WEST;
+                                }
+                            }
+
+                            if found_dwarves_to_attack then spider_queen_transition_state(spider_queen, .ATTACKING);
                         }
 
                         if #complete spider_queen.state == {
@@ -3757,9 +3844,6 @@ update_and_draw_frame_round :: () {
                         for *anim: spider_queen.animations {
                             if !anim.active continue;
 
-                            tile_id_to_damage_1: s32;
-                            tile_id_to_damage_2: s32;
-
                             animation_will_play_last_frame_this_frame := sprite_update(anim, context.dt_seconds);
 
                             if it_index == xx SpiderQueenAnimation.REVEAL {
@@ -3782,8 +3866,7 @@ update_and_draw_frame_round :: () {
                             else if it_index == xx SpiderQueenAnimation.ATTACK_UP {
                                 if sprite_animation_get_current_frame(anim) == SPIDER_QUEEN_ANIMATION_ATTACK_UP_FRAME_ACTION && !spider_queen.did_anim_action {
                                     spider_queen.did_anim_action = true;
-                                    tile_id_to_damage_1 = spider_queen_tile_id - cast(s32) context.world_cols;
-                                    tile_id_to_damage_2 = tile_id_to_damage_1 + 1;
+                                    spider_queen_attack(spider_queen);
                                 }
                             }
                             else if it_index == xx SpiderQueenAnimation.ATTACK_SIDE {
@@ -3791,86 +3874,25 @@ update_and_draw_frame_round :: () {
                                     case .EAST;
                                         if sprite_animation_get_current_frame(anim) == SPIDER_QUEEN_ANIMATION_ATTACK_SIDE_FRAME_ACTION && !spider_queen.did_anim_action {
                                             spider_queen.did_anim_action = true;
-                                            tile_id_to_damage_1 = spider_queen_tile_id + 2;
-                                            tile_id_to_damage_2 = tile_id_to_damage_1 + cast(s32) context.world_cols;
+                                            spider_queen_attack(spider_queen);
                                         }
                                         
                                     case .WEST;
                                         if sprite_animation_get_current_frame(anim) == SPIDER_QUEEN_ANIMATION_ATTACK_SIDE_FRAME_ACTION && !spider_queen.did_anim_action {
                                             spider_queen.did_anim_action = true;
-                                            tile_id_to_damage_1 = spider_queen_tile_id - 1;
-                                            tile_id_to_damage_2 = tile_id_to_damage_1 + cast(s32) context.world_cols;
+                                            spider_queen_attack(spider_queen);
                                         }
                                 }
                             }
                             else if it_index == xx SpiderQueenAnimation.ATTACK_DOWN {
                                 if sprite_animation_get_current_frame(anim) == SPIDER_QUEEN_ANIMATION_ATTACK_DOWN_FRAME_ACTION && !spider_queen.did_anim_action {
                                     spider_queen.did_anim_action = true;
-                                    tile_id_to_damage_1 = spider_queen_tile_id + cast(s32) (2 * context.world_cols);
-                                    tile_id_to_damage_2 = tile_id_to_damage_1 + 1;
-                                }
-                            }
-
-                            if it_index == xx SpiderQueenAnimation.ATTACK_UP || it_index == xx SpiderQueenAnimation.ATTACK_DOWN || it_index == xx SpiderQueenAnimation.ATTACK_SIDE {
-                                dwarf_to_damage_1_found, dwarf_to_damage_1 := table_find(*tile_ids_to_dwarfs, tile_id_to_damage_1);
-                                dwarf_to_damage_2_found, dwarf_to_damage_2 := table_find(*tile_ids_to_dwarfs, tile_id_to_damage_2);
-
-                                // TODO: function
-                                if dwarf_to_damage_1_found {
-                                    // Hit check
-                                    rng := random_get_within_range(0, 1);
-                                    swing_connected := rng <= SPIDER_QUEEN_HIT_CHANCE;
-
-                                    if swing_connected {
-                                        tarentity_get_canonical_tile_id := entity_get_canonical_tile_id(dwarf_to_damage_1);
-
-                                        // TODO: damage particles
-
-                                        dwarf_to_damage_1.hp -= SPIDER_QUEEN_ATTACK_DAMAGE_PER_SWING;
-
-                                        if dwarf_to_damage_1.hp <= 0 {
-                                            kill_dwarf_by_id(dwarf_to_damage_1.id);
-
-                                            // spider_queen_transition_state(spider_queen, .SUMMONING);
-                                        }
-                                    } else {
-                                        particle_create_miss_text(Vector2.{ dwarf_to_damage_1.pos.x, dwarf_to_damage_1.pos.y + TILEMAP_GENERAL_WORLD_HEIGHT * 0.5 });
-                                    }
-                                }
-
-                                // TODO: function
-                                if dwarf_to_damage_2_found {
-                                    // Hit check
-                                    rng := random_get_within_range(0, 1);
-                                    swing_connected := rng <= SPIDER_QUEEN_HIT_CHANCE;
-
-                                    if swing_connected {
-                                        tarentity_get_canonical_tile_id := entity_get_canonical_tile_id(dwarf_to_damage_2);
-
-                                        entity_center := Vector2.{
-                                            dwarf_to_damage_2.pos.x + TILEMAP_GENERAL_WORLD_WIDTH  * 0.5,
-                                            dwarf_to_damage_2.pos.y + TILEMAP_GENERAL_WORLD_HEIGHT * 0.5,
-                                        };
-                                        particle_create_damage(entity_center, SPIDER_QUEEN_ATTACK_DAMAGE_PER_SWING, spider_queen.direction);
-
-                                        dwarf_to_damage_2.hp -= SPIDER_QUEEN_ATTACK_DAMAGE_PER_SWING;
-
-                                        if dwarf_to_damage_2.hp <= 0 {
-                                            kill_dwarf_by_id(dwarf_to_damage_2.id);
-
-                                            // spider_queen_transition_state(spider_queen, .SUMMONING);
-                                        }
-                                    } else {
-                                        particle_create_miss_text(Vector2.{ dwarf_to_damage_2.pos.x, dwarf_to_damage_2.pos.y + TILEMAP_GENERAL_WORLD_HEIGHT * 0.5 });
-                                    }
-                                }
-
-                                if animation_will_play_last_frame_this_frame {
-                                    entity_set_active_animation(spider_queen, xx SpiderQueenAnimation.IDLE);
+                                    spider_queen_attack(spider_queen);
                                 }
                             }
 
                             if animation_will_play_last_frame_this_frame {
+                                entity_set_active_animation(spider_queen, xx SpiderQueenAnimation.IDLE);
                                 spider_queen.did_anim_action = false;
                             }
                         }
@@ -4744,38 +4766,12 @@ update_and_draw_frame_round :: () {
                                 spider_queen.pos.y - TILEMAP_SPIDER_QUEEN_TILE_PADDING_Y,
                             };
 
-                            spider_queen_tile_id := get_tile_id_by_pos(spider_queen.pos);
+                            tile_ids_to_damage := spider_queen_get_tile_ids_to_damage(spider_queen, spider_queen.direction);
 
-                            tile_id_to_damage_1: s32;
-                            tile_id_to_damage_2: s32;
-
-                            if spider_queen.direction == {
-                                case .NORTH;
-                                    tile_id_to_damage_1 = spider_queen_tile_id - cast(s32) context.world_cols;
-                                    tile_id_to_damage_2 = tile_id_to_damage_1 + 1;
-
-                                case .SOUTH;
-                                    tile_id_to_damage_1 = spider_queen_tile_id + cast(s32) (2 * context.world_cols);
-                                    tile_id_to_damage_2 = tile_id_to_damage_1 + 1;
-
-                                case .EAST;
-                                    tile_id_to_damage_1 = spider_queen_tile_id + 2;
-                                    tile_id_to_damage_2 = tile_id_to_damage_1 + cast(s32) context.world_cols;
-
-                                case .WEST;
-                                    tile_id_to_damage_1 = spider_queen_tile_id - 1;
-                                    tile_id_to_damage_2 = tile_id_to_damage_1 + cast(s32) context.world_cols;
-                            }
-
-                            tile_pos_to_damage_1 := get_tile_pos_by_id(tile_id_to_damage_1);
-                            tile_pos_to_damage_2 := get_tile_pos_by_id(tile_id_to_damage_2);
-
-                            tile_center_pos_to_damage_1 := get_rect_center(get_world_rect_from_pos(tile_pos_to_damage_1));
-                            tile_center_pos_to_damage_2 := get_rect_center(get_world_rect_from_pos(tile_pos_to_damage_2));
-
+                            tile_center_positions_to_damage: [..] Vector2;
+                            for tile_ids_to_damage array_add(*tile_center_positions_to_damage,  get_rect_center(get_world_rect_from_pos(get_tile_pos_by_id(it))));
                             if context.metagame.debug_mode {
-                                DrawCircleV(tile_center_pos_to_damage_1, 3.0, RED);
-                                DrawCircleV(tile_center_pos_to_damage_2, 3.0, RED);
+                                for tile_center_positions_to_damage DrawCircleV(it, 3.0, RED);
                             }
 
                             sprite_draw(
@@ -5025,7 +5021,7 @@ update_and_draw_frame_round :: () {
                 if dwarf.state == .FIRED_BY_CANNON continue;
                 // Draw warnings onscreen
                 draw_warnings_onscreen :: (dwarf: Dwarf) {
-                    dwarf_tile_id := entity_get_canonical_tile_id(*dwarf);
+                    dwarf_tile_id := entity_get_canonical_tile_id(dwarf);
 
                     dest     := get_world_rect_from_pos(dwarf.pos);
                     dest_pos := Vector2.{ dest.x, dest.y };
@@ -6171,7 +6167,8 @@ get_dwarf_warriors_assigned_to_outpost_that_are_present_at_outpost :: (outpost: 
     return dwarf_warriors_present;
 }
 
-entity_get_canonical_tile_id :: (entity: *Entity) -> s32 {
+// TODO: the type punning in this makes me a little nervous
+entity_get_canonical_tile_id :: (entity: Entity) -> s32 {
     entity_kind := entity_get_kind_from_type(entity.type);
     if #complete entity_kind == {
         case .Shaman;      #through;
@@ -6180,7 +6177,7 @@ entity_get_canonical_tile_id :: (entity: *Entity) -> s32 {
             return get_tile_id_by_pos(entity.pos);
 
         case .Dwarf;
-            dwarf: Dwarf = cast(*Dwarf) entity;
+            dwarf: Dwarf = cast(*Dwarf) *entity;
             if dwarf.state == .MOVING {
                 return dwarf.tile_ids_on_path[0];
             } else {
@@ -6188,7 +6185,7 @@ entity_get_canonical_tile_id :: (entity: *Entity) -> s32 {
             }
             
         case .Goblin;
-            goblin: Goblin = cast(*Goblin) entity;
+            goblin: Goblin = cast(*Goblin) *entity;
             if goblin.state == .MOVING {
                 return goblin.tile_ids_on_path[0];
             } else {
@@ -6200,7 +6197,7 @@ entity_get_canonical_tile_id :: (entity: *Entity) -> s32 {
 entity_get_tile_ids :: (entity: Entity) -> [..] s32 {
     entity_tile_ids: [..] s32;
     entity_kind := entity_get_kind_from_type(entity.type);
-    canonical_tile_id := entity_get_canonical_tile_id(*entity);
+    canonical_tile_id := entity_get_canonical_tile_id(entity);
 
     if #complete entity_kind == {
         case .Shaman;
@@ -6369,7 +6366,7 @@ try_to_add_warning_and_alert_markers :: (tile_id: s32, cave_type: CaveType) {
 
         neighbor_id_1 := tile_id + dx + dy;
         
-        if is_cardinal_direction(direction) {
+        if direction_is_cardinal(direction) {
             if !is_tile_obsidian(neighbor_id_1) && !is_tile_hole(neighbor_id_1) {
                 if get_tile_by_id(neighbor_id_1) == null then set_tile_as_type(neighbor_id_1, .TOUCHED_DIRT, false, false);
                 set_tile_property(neighbor_id_1, prop_alert);
@@ -7333,7 +7330,7 @@ dwarf_starting_hp_by_type :: (dwarf_type: DwarfType) -> s32 {
     }
 }
 
-is_cardinal_direction :: (direction: Direction) -> bool {
+direction_is_cardinal :: (direction: Direction) -> bool {
     return direction == .NORTH || direction == .SOUTH || direction == .EAST || direction == .WEST;
 }
 
@@ -7877,7 +7874,7 @@ taunt_dwarf :: (dwarf_id: s32, taunter_tile_id: s32) {
     found, dwarf_index := table_find(*dwarf_id_to_index, dwarf_id);
     assert(found);
     
-    dwarf_tile_id := entity_get_canonical_tile_id(*(dwarves[dwarf_index]));
+    dwarf_tile_id := entity_get_canonical_tile_id(dwarves[dwarf_index]);
     direction_to_face_taunter : Direction;
     if      taunter_tile_id == dwarf_tile_id - xx context.world_rows direction_to_face_taunter = .NORTH;
     else if taunter_tile_id == dwarf_tile_id + xx context.world_rows direction_to_face_taunter = .SOUTH;
@@ -9212,7 +9209,7 @@ create_spider_queen :: (pos: Vector2) -> SpiderQueen {
         pos       = pos,
         hp        = SPIDER_QUEEN_STARTING_HP,
         state     = .REVEALING,
-        direction = .NORTH,
+        direction = .SOUTH,
         animations = animations,
         attack_cooldown_ms = 0,
         summon_cooldown_ms = 0,//SPIDER_QUEEN_SUMMON_COOLDOWN_MS,
