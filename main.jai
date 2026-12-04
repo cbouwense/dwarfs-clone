@@ -48,7 +48,7 @@ DWARF_MINER_ATTACK_COOLDOWN_MS :: 2000;
 DWARF_MINER_DAMAGE_DIG_PER_SWING    :: 50;
 DWARF_MINER_DAMAGE_ATTACK_PER_SWING :: 10;
 DWARF_MINER_HIT_CHANCE :: 0.50; // TODO: will have to be based on level
-DWARF_MINER_SPAWN_MS :: 10000;
+DWARF_MINER_SPAWN_MS :: 100000000;
 DWARF_MINER_SPAWN_ENABLED :: true;
 DWARF_MINER_STARTING_HP :: 75;
 
@@ -1498,8 +1498,6 @@ spider_queen_attack :: (spider_queen: SpiderQueen) {
         swing_connected := rng <= SPIDER_QUEEN_HIT_CHANCE;
 
         if swing_connected {
-            dwarf_tile_id := entity_get_canonical_tile_id(dwarf);
-
             // TODO: damage particles
 
             // TODO: generic entity damage function
@@ -3838,6 +3836,10 @@ update_and_draw_frame_round :: () {
                             case .IDLE;
                         } 
 
+                        // Update direction facing
+                        if spider_queen.direction == .EAST then spider_queen.is_facing_left = false;
+                        if spider_queen.direction == .WEST then spider_queen.is_facing_left = true;
+
                         // TODO: maintain active animation index so we don't need to search for it
                         //
                         // Update animations
@@ -3845,6 +3847,7 @@ update_and_draw_frame_round :: () {
                             if !anim.active continue;
 
                             animation_will_play_last_frame_this_frame := sprite_update(anim, context.dt_seconds);
+                            attack_action_frame := -1;
 
                             if it_index == xx SpiderQueenAnimation.REVEAL {
                                 if animation_will_play_last_frame_this_frame {
@@ -3863,20 +3866,23 @@ update_and_draw_frame_round :: () {
                             //         entity_set_active_animation(spider_queen, xx SpiderQueenAnimation.IDLE);
                             //     }
                             // }
-                            else if (
-                                it_index == xx SpiderQueenAnimation.ATTACK_UP   ||
-                                it_index == xx SpiderQueenAnimation.ATTACK_SIDE ||
-                                it_index == xx SpiderQueenAnimation.ATTACK_DOWN
-                            ) {
-                                if sprite_animation_get_current_frame(anim) == SPIDER_QUEEN_ANIMATION_ATTACK_UP_FRAME_ACTION && !spider_queen.did_anim_action {
-                                    spider_queen.did_anim_action = true;
-                                    spider_queen_attack(spider_queen);
-                                }
+                            else if (it_index == xx SpiderQueenAnimation.ATTACK_UP) {
+                                attack_action_frame = SPIDER_QUEEN_ANIMATION_ATTACK_UP_FRAME_ACTION;
+                            }
+                            else if (it_index == xx SpiderQueenAnimation.ATTACK_SIDE) {
+                                attack_action_frame = SPIDER_QUEEN_ANIMATION_ATTACK_SIDE_FRAME_ACTION;
+                            }
+                            else if (it_index == xx SpiderQueenAnimation.ATTACK_DOWN) {
+                                attack_action_frame = SPIDER_QUEEN_ANIMATION_ATTACK_DOWN_FRAME_ACTION;
+                            }
+
+                            if sprite_animation_get_current_frame(anim) == attack_action_frame && !spider_queen.did_anim_action {
+                                spider_queen.did_anim_action = true;
+                                spider_queen_attack(spider_queen);
                             }
 
                             if animation_will_play_last_frame_this_frame {
                                 spider_queen_transition_state(spider_queen, SpiderQueenState.IDLE);
-                                entity_set_active_animation(spider_queen, xx SpiderQueenAnimation.IDLE);
                                 spider_queen.did_anim_action = false;
                             }
                         }
@@ -7529,6 +7535,11 @@ shaman_transition_state :: (shaman: *Shaman, new_state: ShamanState) {
 }
 
 spider_queen_transition_state :: (spider_queen: *SpiderQueen, new_state: SpiderQueenState) {
+    if spider_queen.state == new_state {
+        print("WARN: Spider queen tried to transition to state %, but was already in that state\n", spider_queen.state);
+        return;
+    }
+
     // What to do when exiting these states
     if #complete spider_queen.state == {
         case .REVEALING;
@@ -7543,7 +7554,7 @@ spider_queen_transition_state :: (spider_queen: *SpiderQueen, new_state: SpiderQ
     if #complete new_state == {
         case .REVEALING;
         case .IDLE;      entity_set_active_animation(spider_queen, xx SpiderQueenAnimation.IDLE);
-        case .ATTACKING; //spider_queen_set_attack_animation_based_on_direction(spider_queen);
+        case .ATTACKING; spider_queen_set_attack_animation_based_on_direction(spider_queen);
         // case .SUMMONING;
     }
 }
