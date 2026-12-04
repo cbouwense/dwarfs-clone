@@ -3792,14 +3792,14 @@ update_and_draw_frame_round :: () {
                                     spider_queen.direction = .SOUTH;
                                 }
                             }
-                            for tile_id: tile_ids_to_check_for_dwarves_north {
+                            for tile_id: tile_ids_to_check_for_dwarves_east {
                                 neighbor_has_dwarf := table_find(*tile_ids_to_dwarfs, tile_id);
                                 if neighbor_has_dwarf {
                                     found_dwarves_to_attack = true;
                                     spider_queen.direction = .EAST;
                                 }
                             }
-                            for tile_id: tile_ids_to_check_for_dwarves_north {
+                            for tile_id: tile_ids_to_check_for_dwarves_west {
                                 neighbor_has_dwarf := table_find(*tile_ids_to_dwarfs, tile_id);
                                 if neighbor_has_dwarf {
                                     found_dwarves_to_attack = true;
@@ -3863,35 +3863,19 @@ update_and_draw_frame_round :: () {
                             //         entity_set_active_animation(spider_queen, xx SpiderQueenAnimation.IDLE);
                             //     }
                             // }
-                            else if it_index == xx SpiderQueenAnimation.ATTACK_UP {
+                            else if (
+                                it_index == xx SpiderQueenAnimation.ATTACK_UP   ||
+                                it_index == xx SpiderQueenAnimation.ATTACK_SIDE ||
+                                it_index == xx SpiderQueenAnimation.ATTACK_DOWN
+                            ) {
                                 if sprite_animation_get_current_frame(anim) == SPIDER_QUEEN_ANIMATION_ATTACK_UP_FRAME_ACTION && !spider_queen.did_anim_action {
-                                    spider_queen.did_anim_action = true;
-                                    spider_queen_attack(spider_queen);
-                                }
-                            }
-                            else if it_index == xx SpiderQueenAnimation.ATTACK_SIDE {
-                                if spider_queen.direction == {
-                                    case .EAST;
-                                        if sprite_animation_get_current_frame(anim) == SPIDER_QUEEN_ANIMATION_ATTACK_SIDE_FRAME_ACTION && !spider_queen.did_anim_action {
-                                            spider_queen.did_anim_action = true;
-                                            spider_queen_attack(spider_queen);
-                                        }
-                                        
-                                    case .WEST;
-                                        if sprite_animation_get_current_frame(anim) == SPIDER_QUEEN_ANIMATION_ATTACK_SIDE_FRAME_ACTION && !spider_queen.did_anim_action {
-                                            spider_queen.did_anim_action = true;
-                                            spider_queen_attack(spider_queen);
-                                        }
-                                }
-                            }
-                            else if it_index == xx SpiderQueenAnimation.ATTACK_DOWN {
-                                if sprite_animation_get_current_frame(anim) == SPIDER_QUEEN_ANIMATION_ATTACK_DOWN_FRAME_ACTION && !spider_queen.did_anim_action {
                                     spider_queen.did_anim_action = true;
                                     spider_queen_attack(spider_queen);
                                 }
                             }
 
                             if animation_will_play_last_frame_this_frame {
+                                spider_queen_transition_state(spider_queen, SpiderQueenState.IDLE);
                                 entity_set_active_animation(spider_queen, xx SpiderQueenAnimation.IDLE);
                                 spider_queen.did_anim_action = false;
                             }
