@@ -65,3 +65,18 @@ sprite_update :: (sprite: *AnimatedSprite, dt_seconds: float) -> reset_anim: boo
     
     return false;
 }
+
+/**
+ * Generate the source rectangle that is used to pick a tile off of a tilemap.
+ * Row and column are 0-indexed, so, if there is a tile you want to select that
+ * is in the first row and second column, you would call
+ * DWARF_WARRIOR_SOURCE_RECT := sprite_source_rect_generate(0, 1);
+ */
+sprite_source_rect_generate :: (row: int, col: int, tilemap_tile_width: float, tilemap_tile_height: float, row_span: int = 1, col_span: int = 1) -> Rectangle {
+    return Rectangle.{
+        col * tilemap_tile_width,
+        row * tilemap_tile_height,
+        tilemap_tile_width * col_span,
+        tilemap_tile_height * row_span,
+    };
+}
