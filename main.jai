@@ -135,16 +135,16 @@ SHAMAN_HIT_CHANCE :: 0.80; // TODO: will have to be based on level
 SHAMAN_SPAWN_ENABLED :: true;
 SHAMAN_STARTING_HP :: 1000;
 
-SPIDER_QUEEN_ANIMATION_REVEAL_START_FRAME       :: 33;
-SPIDER_QUEEN_ANIMATION_REVEAL_FRAME_COUNT       :: 9;
-SPIDER_QUEEN_ANIMATION_REVEAL_FRAME_DURATION_MS :: 100;
-SPIDER_QUEEN_ANIMATION_IDLE_START_FRAME       :: 1;
-SPIDER_QUEEN_ANIMATION_IDLE_FRAME_COUNT       :: 8;
-SPIDER_QUEEN_ANIMATION_IDLE_FRAME_DURATION_MS :: 100;
-SPIDER_QUEEN_ANIMATION_ATTACK_UP_START_FRAME       :: 9;
-SPIDER_QUEEN_ANIMATION_ATTACK_UP_FRAME_COUNT       :: 8;
-SPIDER_QUEEN_ANIMATION_ATTACK_UP_FRAME_DURATION_MS :: 100;
-SPIDER_QUEEN_ANIMATION_ATTACK_UP_FRAME_ACTION      :: 13;
+SPIDER_QUEEN_ANIMATION_REVEAL_START_FRAME            :: 33;
+SPIDER_QUEEN_ANIMATION_REVEAL_FRAME_COUNT            :: 9;
+SPIDER_QUEEN_ANIMATION_REVEAL_FRAME_DURATION_MS      :: 100;
+SPIDER_QUEEN_ANIMATION_IDLE_START_FRAME              :: 1;
+SPIDER_QUEEN_ANIMATION_IDLE_FRAME_COUNT              :: 8;
+SPIDER_QUEEN_ANIMATION_IDLE_FRAME_DURATION_MS        :: 100;
+SPIDER_QUEEN_ANIMATION_ATTACK_UP_START_FRAME         :: 9;
+SPIDER_QUEEN_ANIMATION_ATTACK_UP_FRAME_COUNT         :: 8;
+SPIDER_QUEEN_ANIMATION_ATTACK_UP_FRAME_DURATION_MS   :: 100;
+SPIDER_QUEEN_ANIMATION_ATTACK_UP_FRAME_ACTION        :: 13;
 SPIDER_QUEEN_ANIMATION_ATTACK_SIDE_START_FRAME       :: 25;
 SPIDER_QUEEN_ANIMATION_ATTACK_SIDE_FRAME_COUNT       :: 8;
 SPIDER_QUEEN_ANIMATION_ATTACK_SIDE_FRAME_DURATION_MS :: 100;
@@ -153,7 +153,12 @@ SPIDER_QUEEN_ANIMATION_ATTACK_DOWN_START_FRAME       :: 17;
 SPIDER_QUEEN_ANIMATION_ATTACK_DOWN_FRAME_COUNT       :: 8;
 SPIDER_QUEEN_ANIMATION_ATTACK_DOWN_FRAME_DURATION_MS :: 100;
 SPIDER_QUEEN_ANIMATION_ATTACK_DOWN_FRAME_ACTION      :: 21;
+SPIDER_QUEEN_ANIMATION_SUMMON_START_FRAME            :: 42;
+SPIDER_QUEEN_ANIMATION_SUMMON_FRAME_COUNT            :: 8;
+SPIDER_QUEEN_ANIMATION_SUMMON_FRAME_DURATION_MS      :: 50;
+SPIDER_QUEEN_ANIMATION_SUMMON_FRAME_ACTION           :: 46;
 
+SPIDER_QUEEN_SUMMON_COOLDOWN_MS :: 5000;
 SPIDER_QUEEN_ATTACK_COOLDOWN_MS :: 2000;
 SPIDER_QUEEN_ATTACK_DAMAGE_PER_SWING :: 75;
 SPIDER_QUEEN_HIT_CHANCE :: 0.80; // TODO: will have to be based on level
@@ -451,18 +456,18 @@ sound_effect_maximums : [SOUND_EFFECT_TYPE_COUNT] int;
 // Tilemap source rectangles
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 
-TILEMAP_SOURCE_RECT_OUTPOST_FLOOR              :: #run sprite_source_rect_generate(0,  4,  TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT);
-TILEMAP_SOURCE_RECT_HOME_BASE                  :: #run sprite_source_rect_generate(0,  5,  TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT);
-TILEMAP_SOURCE_RECT_OUTPOST                    :: #run sprite_source_rect_generate(0,  10, TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT);
-TILEMAP_SOURCE_RECT_IRON_ORE_CLOSE             :: #run sprite_source_rect_generate(3,  5,  TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT);
-TILEMAP_SOURCE_RECT_WALL                       :: #run sprite_source_rect_generate(4,  1,  TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT);
-TILEMAP_SOURCE_RECT_IRON_ORE_FAR               :: #run sprite_source_rect_generate(4,  5,  TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT);
-TILEMAP_SOURCE_RECT_SPIDER_WEB                 :: #run sprite_source_rect_generate(4,  6,  TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT);
-TILEMAP_SOURCE_RECT_DYNAMITE                   :: #run sprite_source_rect_generate(4,  0,  TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT);
-TILEMAP_SOURCE_RECT_DIRT_GENERAL               :: #run sprite_source_rect_generate(4,  4,  TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT);
-TILEMAP_SOURCE_RECT_TREASURE                   :: #run sprite_source_rect_generate(5,  0,  TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT);
-TILEMAP_SOURCE_RECT_HOLE                       :: #run sprite_source_rect_generate(5,  3,  TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT);
-TILEMAP_SOURCE_RECT_OBSIDIAN                   :: #run sprite_source_rect_generate(5,  4,  TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT);
+TILEMAP_SOURCE_RECT_OUTPOST_FLOOR  :: #run sprite_source_rect_generate(4,  0,  TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT);
+TILEMAP_SOURCE_RECT_HOME_BASE      :: #run sprite_source_rect_generate(5,  0,  TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT, 3, 3);
+TILEMAP_SOURCE_RECT_OUTPOST        :: #run sprite_source_rect_generate(10, 0, TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT);
+TILEMAP_SOURCE_RECT_IRON_ORE_CLOSE :: #run sprite_source_rect_generate(5,  3,  TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT);
+TILEMAP_SOURCE_RECT_WALL           :: #run sprite_source_rect_generate(1,  4,  TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT);
+TILEMAP_SOURCE_RECT_IRON_ORE_FAR   :: #run sprite_source_rect_generate(5,  4,  TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT);
+TILEMAP_SOURCE_RECT_SPIDER_WEB     :: #run sprite_source_rect_generate(6,  4,  TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT);
+TILEMAP_SOURCE_RECT_DYNAMITE       :: #run sprite_source_rect_generate(0,  4,  TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT);
+TILEMAP_SOURCE_RECT_DIRT_GENERAL   :: #run sprite_source_rect_generate(4,  4,  TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT);
+TILEMAP_SOURCE_RECT_TREASURE       :: #run sprite_source_rect_generate(0,  5,  TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT);
+TILEMAP_SOURCE_RECT_HOLE           :: #run sprite_source_rect_generate(3,  5,  TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT);
+TILEMAP_SOURCE_RECT_OBSIDIAN       :: #run sprite_source_rect_generate(4,  5,  TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT);
 
 TILEMAP_SOURCE_RECT_COL_CANNON_PERIMETER :: 5;
 TILEMAP_SOURCE_RECT_ROW_CANNON_PERIMETER :: 5;
@@ -473,30 +478,30 @@ TILEMAP_SOURCE_RECT_CANNON_PERIMETER :: #run sprite_source_rect_generate(
     TILEMAP_GENERAL_TILE_HEIGHT
 );
 
-TILEMAP_SOURCE_RECT_HOME_BASE_FLOOR_WEST       :: #run sprite_source_rect_generate(5,  7,  TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT);
-TILEMAP_SOURCE_RECT_HOME_BASE_FLOOR_NORTH_WEST :: #run sprite_source_rect_generate(5,  6,  TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT);
-TILEMAP_SOURCE_RECT_HOME_BASE_FLOOR_SOUTH_WEST :: #run sprite_source_rect_generate(5,  8,  TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT);
-TILEMAP_SOURCE_RECT_HOME_BASE_FLOOR_NORTH      :: #run sprite_source_rect_generate(6,  6,  TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT);
-TILEMAP_SOURCE_RECT_HOME_BASE_FLOOR_CENTER     :: #run sprite_source_rect_generate(6,  7,  TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT);
-TILEMAP_SOURCE_RECT_HOME_BASE_FLOOR_SOUTH      :: #run sprite_source_rect_generate(6,  8,  TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT);
-TILEMAP_SOURCE_RECT_REMOVE                     :: #run sprite_source_rect_generate(7,  0,  TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT);
-TILEMAP_SOURCE_RECT_HOME_BASE_FLOOR_NORTH_EAST :: #run sprite_source_rect_generate(7,  6,  TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT);
-TILEMAP_SOURCE_RECT_HOME_BASE_FLOOR_EAST       :: #run sprite_source_rect_generate(7,  7,  TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT);
-TILEMAP_SOURCE_RECT_HOME_BASE_FLOOR_SOUTH_EAST :: #run sprite_source_rect_generate(7,  8,  TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT);
-TILEMAP_SOURCE_RECT_OUTPOST_FLOOR_FAR_LOD      :: #run sprite_source_rect_generate(8,  6,  TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT);
-TILEMAP_SOURCE_RECT_HOME_BASE_FLOOR_FAR_LOD    :: #run sprite_source_rect_generate(8,  7,  TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT);
-TILEMAP_SOURCE_RECT_COIN                       :: #run sprite_source_rect_generate(9,  0,  TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT);
-TILEMAP_SOURCE_RECT_IRON                       :: #run sprite_source_rect_generate(9,  4,  TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT);
-TILEMAP_SOURCE_RECT_DIRT                       :: #run sprite_source_rect_generate(9,  7,  TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT);
-TILEMAP_SOURCE_RECT_OUTLINE_1_BY_1             :: #run sprite_source_rect_generate(10, 0,  TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT);
-TILEMAP_SOURCE_RECT_OUTLINE_3_BY_3             :: #run sprite_source_rect_generate(10, 1,  TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT, 3, 3);
-TILEMAP_SOURCE_RECT_OUTPOST_MENU_3_BY_3        :: #run sprite_source_rect_generate(10, 4,  TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT, 3, 3);
-TILEMAP_SOURCE_RECT_OUTPOST_MENU_SPAWN_MINERS  :: #run sprite_source_rect_generate(10, 7,  TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT);
-TILEMAP_SOURCE_RECT_TOO_EXPENSIVE              :: #run sprite_source_rect_generate(11, 0,  TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT);
-TILEMAP_SOURCE_RECT_OUTPOST_MENU_SPAWN_WARRIOR :: #run sprite_source_rect_generate(11, 7,  TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT);
-TILEMAP_SOURCE_RECT_OUTPOST_MENU_CANNON        :: #run sprite_source_rect_generate(12, 7,  TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT);
-TILEMAP_SOURCE_RECT_OUTLINE_4_BY_3             :: #run sprite_source_rect_generate(13, 2,  TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT, 4, 3);
-TILEMAP_SOURCE_RECT_OUTLINE_2_BY_2             :: #run sprite_source_rect_generate(13, 4,  TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT, 2, 2);
+TILEMAP_SOURCE_RECT_HOME_BASE_FLOOR_WEST       :: #run sprite_source_rect_generate(7, 5,  TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT);
+TILEMAP_SOURCE_RECT_HOME_BASE_FLOOR_NORTH_WEST :: #run sprite_source_rect_generate(6, 5,  TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT);
+TILEMAP_SOURCE_RECT_HOME_BASE_FLOOR_SOUTH_WEST :: #run sprite_source_rect_generate(8, 5,  TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT);
+TILEMAP_SOURCE_RECT_HOME_BASE_FLOOR_NORTH      :: #run sprite_source_rect_generate(6, 6,  TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT);
+TILEMAP_SOURCE_RECT_HOME_BASE_FLOOR_CENTER     :: #run sprite_source_rect_generate(7, 6,  TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT);
+TILEMAP_SOURCE_RECT_HOME_BASE_FLOOR_SOUTH      :: #run sprite_source_rect_generate(8, 6,  TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT);
+TILEMAP_SOURCE_RECT_REMOVE                     :: #run sprite_source_rect_generate(0, 7,  TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT);
+TILEMAP_SOURCE_RECT_HOME_BASE_FLOOR_NORTH_EAST :: #run sprite_source_rect_generate(6, 7,  TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT);
+TILEMAP_SOURCE_RECT_HOME_BASE_FLOOR_EAST       :: #run sprite_source_rect_generate(7, 7,  TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT);
+TILEMAP_SOURCE_RECT_HOME_BASE_FLOOR_SOUTH_EAST :: #run sprite_source_rect_generate(8, 7,  TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT);
+TILEMAP_SOURCE_RECT_OUTPOST_FLOOR_FAR_LOD      :: #run sprite_source_rect_generate(6, 8,  TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT);
+TILEMAP_SOURCE_RECT_HOME_BASE_FLOOR_FAR_LOD    :: #run sprite_source_rect_generate(7, 8,  TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT);
+TILEMAP_SOURCE_RECT_COIN                       :: #run sprite_source_rect_generate(0, 9,  TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT);
+TILEMAP_SOURCE_RECT_IRON                       :: #run sprite_source_rect_generate(4, 9,  TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT);
+TILEMAP_SOURCE_RECT_DIRT                       :: #run sprite_source_rect_generate(7, 9,  TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT);
+TILEMAP_SOURCE_RECT_OUTLINE_1_BY_1             :: #run sprite_source_rect_generate(0, 10, TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT);
+TILEMAP_SOURCE_RECT_OUTLINE_3_BY_3             :: #run sprite_source_rect_generate(1, 10, TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT, 3, 3);
+TILEMAP_SOURCE_RECT_OUTPOST_MENU_3_BY_3        :: #run sprite_source_rect_generate(4, 10, TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT, 3, 3);
+TILEMAP_SOURCE_RECT_OUTPOST_MENU_SPAWN_MINERS  :: #run sprite_source_rect_generate(7, 10, TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT);
+TILEMAP_SOURCE_RECT_TOO_EXPENSIVE              :: #run sprite_source_rect_generate(0, 11, TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT);
+TILEMAP_SOURCE_RECT_OUTPOST_MENU_SPAWN_WARRIOR :: #run sprite_source_rect_generate(7, 11, TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT);
+TILEMAP_SOURCE_RECT_OUTPOST_MENU_CANNON        :: #run sprite_source_rect_generate(7, 12, TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT);
+TILEMAP_SOURCE_RECT_OUTLINE_4_BY_3             :: #run sprite_source_rect_generate(2, 13, TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT, 4, 3);
+TILEMAP_SOURCE_RECT_OUTLINE_2_BY_2             :: #run sprite_source_rect_generate(4, 13, TILEMAP_GENERAL_TILE_WIDTH, TILEMAP_GENERAL_TILE_HEIGHT, 2, 2);
 
 TILEMAP_OUTPOST_WORLD_WIDTH  :: 3 * TILEMAP_GENERAL_WORLD_WIDTH;
 TILEMAP_OUTPOST_WORLD_HEIGHT :: 3 * TILEMAP_GENERAL_WORLD_HEIGHT;
@@ -956,25 +961,28 @@ SpiderQueenAnimation :: enum {
     ATTACK_UP   :: 2;
     ATTACK_SIDE :: 3;
     ATTACK_DOWN :: 4;
-    // TODO: summon spiders?
+    TOOT        :: 5;
 };
 
 SpiderQueenState :: enum {
     REVEALING :: 0;
     IDLE      :: 1;
     ATTACKING :: 2;
+    SUMMONING :: 3;
+    WEBBING   :: 4;
 }
 
 SpiderQueen :: struct {
     #as using entity: Entity;
     type = SpiderQueen;
-
+    
     using move: Moveable;
     using anim: Animated;
-
+    
     state              : SpiderQueenState;
     attack_cooldown_ms : s32;
     summon_cooldown_ms : s32;
+    tile_id_to_spawn_plague_on : s32;
 }
 
 // EntityKind :: 
@@ -3332,7 +3340,7 @@ update_and_draw_frame_round :: () {
                                 } else {
                                     shaman.summon_cooldown_ms = SHAMAN_SUMMON_COOLDOWN_MS;
 
-                                    available_tile_ids := get_available_tiles_for_plague(shaman_tile_id, 10);
+                                    available_tile_ids := get_available_tiles_for_plague(shaman_tile_id, 5);
                                     if available_tile_ids.count > 0 {
                                         random_index := random_int_within_range(0, available_tile_ids.count - 1);
                                         shaman.tile_id_to_spawn_plague_on = available_tile_ids[random_index];
@@ -3520,31 +3528,37 @@ update_and_draw_frame_round :: () {
 
                         if #complete spider_queen.state == {
                             case .ATTACKING; {
-                                if spider_queen.attack_cooldown_ms > 0 {
-                                    spider_queen.attack_cooldown_ms -= xx (context.dt_seconds * 1000);
-                                } else {
+                                if spider_queen.attack_cooldown_ms <= 0 {
                                     spider_queen.attack_cooldown_ms = SPIDER_QUEEN_ATTACK_COOLDOWN_MS;
                                     spider_queen_set_attack_animation_based_on_direction(spider_queen);
                                 }
                             }
-                            // case .SUMMONING; {
-                            //     if spider_queen.summon_cooldown_ms > 0 {
-                            //         spider_queen.summon_cooldown_ms -= xx (context.dt_seconds * 1000);
-                            //     } else {
-                            //         spider_queen.summon_cooldown_ms = SPIDER_QUEEN_SUMMON_COOLDOWN_MS;
+                            case .SUMMONING; {
+                                if spider_queen.summon_cooldown_ms <= 0 {
+                                    available_tile_ids := get_available_tiles_for_plague(spider_queen_tile_id, 10);
+                                    if available_tile_ids.count > 0 {
+                                        random_index := random_int_within_range(0, available_tile_ids.count - 1);
+                                        spider_queen.tile_id_to_spawn_plague_on = available_tile_ids[random_index];
 
-                            //         available_tile_ids := get_available_tiles_for_plague(spider_queen_tile_id, 10);
-                            //         if available_tile_ids.count > 0 {
-                            //             random_index := random_int_within_range(0, available_tile_ids.count - 1);
-                            //             spider_queen.tile_id_to_spawn_plague_on = available_tile_ids[random_index];
-                            //             entity_set_active_animation(spider_queen, xx SpiderQueenAnimation.SUMMON);
-                            //         }
-                            //     }
-                            // }
+                                        spider_queen.summon_cooldown_ms = SPIDER_QUEEN_SUMMON_COOLDOWN_MS;
+                                        entity_set_active_animation(spider_queen, xx SpiderQueenAnimation.TOOT);
+                                    }
+                                }
+                            }
+                            
+                            case .IDLE; {
+                                if spider_queen.summon_cooldown_ms <= 0 then spider_queen_transition_state(spider_queen, .SUMMONING);
+                            }
 
                             case .REVEALING;
-                            case .IDLE;
-                        } 
+                            case .WEBBING;
+                        }
+                        
+                        // TODO: macro or something for these could be cool
+                        //
+                        // Update timers
+                        if spider_queen.attack_cooldown_ms > 0 then spider_queen.attack_cooldown_ms -= xx (context.dt_seconds * 1000);
+                        if spider_queen.summon_cooldown_ms > 0 then spider_queen.summon_cooldown_ms -= xx (context.dt_seconds * 1000);
 
                         // Update direction facing
                         if spider_queen.direction == .EAST then spider_queen.is_facing_left = false;
@@ -3565,17 +3579,17 @@ update_and_draw_frame_round :: () {
                                     entity_set_active_animation(spider_queen, xx SpiderQueenAnimation.IDLE);
                                 }
                             }
-                            // else if it_index == xx SpiderQueenAnimation.SUMMON {
-                            //     if sprite_animation_get_current_frame(anim) == SPIDER_QUEEN_ANIMATION_SUMMON_FRAME_ACTION && !spider_queen.did_anim_action {
-                            //         spider_queen.did_anim_action = true;
-                            //         tile_pos_to_spawn_plague_on := get_tile_pos_by_id(spider_queen.tile_id_to_spawn_plague_on);
-                            //         create_goblin(tile_pos_to_spawn_plague_on);
-                            //     }
-
-                            //     if animation_will_play_last_frame_this_frame {
-                            //         entity_set_active_animation(spider_queen, xx SpiderQueenAnimation.IDLE);
-                            //     }
-                            // }
+                            else if it_index == xx SpiderQueenAnimation.TOOT {
+                                if sprite_animation_get_current_frame(anim) == SPIDER_QUEEN_ANIMATION_SUMMON_FRAME_ACTION && !spider_queen.did_anim_action {
+                                    spider_queen.did_anim_action = true;
+                                    tile_pos_to_spawn_plague_on := get_tile_pos_by_id(spider_queen.tile_id_to_spawn_plague_on);
+                                    create_goblin(tile_pos_to_spawn_plague_on);
+                                }
+                                
+                                if animation_will_play_last_frame_this_frame {
+                                    spider_queen_transition_state(spider_queen, .IDLE);
+                                }
+                            }
                             else if (it_index == xx SpiderQueenAnimation.ATTACK_UP) {
                                 attack_action_frame = SPIDER_QUEEN_ANIMATION_ATTACK_UP_FRAME_ACTION;
                             }
@@ -5540,36 +5554,12 @@ try_to_play_sound :: (sound_effect_type: SoundEffectType, duck_music: bool) -> p
     return false;
 }
 
-// Determine where to spawn the plague. Do a DFS, searching for all available tiles.
-// Then pick a random one.
-get_available_tiles_for_plague_step :: (tile_id: s32, depth: int, searched_tile_ids_set: *Table, available_tile_ids: * [..] s32) {
-    if depth < 0 return;
-
-    // tile_id_already_searched := table_find(searched_tile_ids_set, tile_id);
-    // if tile_id_already_searched return;
-
-    // table_set(searched_tile_ids_set, tile_id, 1738);
-
-    
-
-     {
-        array_add(available_tile_ids, tile_id);
-    }
-
-    for DIRECTIONS_CARDINAL {
-        deltas := get_tile_direction_id_deltas(it);
-        dx := deltas[0];
-        dy := deltas[1];
-        get_available_tiles_for_plague_step(tile_id + dx + dy, depth - 1, searched_tile_ids_set, available_tile_ids);
-    }
-}
-
 get_available_tiles_for_plague :: (starting_tile_id: s32, desired_depth: int) -> available_tile_ids: [..] s32 {
     available_tile_ids: [..] s32;
     available_tile_ids.allocator = temp;
 
     top_left_tile_id := starting_tile_id;
-    for 0..12 {
+    for 0..desired_depth {
         top_left_tile_id = get_neighbor_tile_id_by_direction(top_left_tile_id, .NORTH_WEST);
     }
     for row: 0..25 {
@@ -7260,7 +7250,8 @@ spider_queen_transition_state :: (spider_queen: *SpiderQueen, new_state: SpiderQ
         case .REVEALING;
         case .IDLE;
         case .ATTACKING;
-        // case .SUMMONING;
+        case .SUMMONING;
+        case .WEBBING;
     }
 
     spider_queen.state = new_state;
@@ -7270,7 +7261,8 @@ spider_queen_transition_state :: (spider_queen: *SpiderQueen, new_state: SpiderQ
         case .REVEALING;
         case .IDLE;      entity_set_active_animation(spider_queen, xx SpiderQueenAnimation.IDLE);
         case .ATTACKING; spider_queen_set_attack_animation_based_on_direction(spider_queen);
-        // case .SUMMONING;
+        case .SUMMONING;
+        case .WEBBING;
     }
 }
 
@@ -8901,9 +8893,10 @@ create_spider_queen :: (pos: Vector2) -> SpiderQueen {
     spider_queen_animated_sprite_attack_down.first_frame = SPIDER_QUEEN_ANIMATION_ATTACK_DOWN_START_FRAME;
     spider_queen_animated_sprite_attack_down.frame_count = SPIDER_QUEEN_ANIMATION_ATTACK_DOWN_FRAME_COUNT;
 
-    // spider_queen_animated_sprite_summon := spider_queen_animated_sprite_base;
-    // spider_queen_animated_sprite_summon.first_frame = SPIDER_QUEEN_ANIMATION_SUMMON_START_FRAME;
-    // spider_queen_animated_sprite_summon.frame_count = SPIDER_QUEEN_ANIMATION_SUMMON_FRAME_COUNT;
+    spider_queen_animated_sprite_summon := spider_queen_animated_sprite_base;
+    spider_queen_animated_sprite_summon.first_frame = SPIDER_QUEEN_ANIMATION_SUMMON_START_FRAME;
+    spider_queen_animated_sprite_summon.frame_count = SPIDER_QUEEN_ANIMATION_SUMMON_FRAME_COUNT;
+    spider_queen_animated_sprite_summon.frame_duration_ms = SPIDER_QUEEN_ANIMATION_ATTACK_DOWN_FRAME_DURATION_MS;
 
     animations : [..] AnimatedSprite;
     
@@ -8912,7 +8905,7 @@ create_spider_queen :: (pos: Vector2) -> SpiderQueen {
     array_add(*animations, spider_queen_animated_sprite_attack_up);
     array_add(*animations, spider_queen_animated_sprite_attack_side);
     array_add(*animations, spider_queen_animated_sprite_attack_down);
-    // array_add(*animations, spider_queen_animated_sprite_summon);
+    array_add(*animations, spider_queen_animated_sprite_summon);
 
     spider_queen := SpiderQueen.{
         id        = spider_queen_id,
@@ -8921,8 +8914,8 @@ create_spider_queen :: (pos: Vector2) -> SpiderQueen {
         state     = .REVEALING,
         direction = .SOUTH,
         animations = animations,
-        attack_cooldown_ms = 0,
-        summon_cooldown_ms = 0,//SPIDER_QUEEN_SUMMON_COOLDOWN_MS,
+        attack_cooldown_ms = SPIDER_QUEEN_ATTACK_COOLDOWN_MS,
+        summon_cooldown_ms = SPIDER_QUEEN_SUMMON_COOLDOWN_MS,
     };
 
     tile_id := get_tile_id_by_pos(pos);
