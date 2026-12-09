@@ -1098,7 +1098,7 @@ path_being_traced_2 : Path;
 paths : [..] Path;
 paths_to_draw_this_frame : [..] Path;
 
-tile_ids_to_dwarfs        : Table(s32, *Dwarf);
+tile_id_to_dwarf        : Table(s32, *Dwarf);
 tile_ids_to_goblins       : Table(s32, *Goblin);
 tile_ids_to_outposts      : Table(s32, *Outpost);
 tile_ids_to_shamans       : Table(s32, *Shaman);
@@ -1205,7 +1205,7 @@ spider_queen_attack :: (spider_queen: SpiderQueen) {
     dwarves_to_damage: [..] *Dwarf;
     tile_ids_to_damage := spider_queen_get_tile_ids_to_damage(spider_queen, spider_queen.direction);
     for tile_id: tile_ids_to_damage {
-        dwarf_to_damage_found, dwarf_to_damage := table_find(*tile_ids_to_dwarfs, tile_id);
+        dwarf_to_damage_found, dwarf_to_damage := table_find(*tile_id_to_dwarf, tile_id);
         if dwarf_to_damage_found then array_add(*dwarves_to_damage, dwarf_to_damage);
     }
 
@@ -1358,7 +1358,7 @@ initialize_round :: () {
         paths_to_draw_this_frame.allocator    = temp;
         alerts_to_draw_this_frame.allocator   = temp;
         outposts_to_draw_this_frame.allocator = temp;
-        tile_ids_to_dwarfs.allocator          = temp;
+        tile_id_to_dwarf.allocator          = temp;
         tile_ids_to_goblins.allocator         = temp;
         tile_ids_to_outposts.allocator        = temp;
         tile_ids_to_shamans.allocator         = temp;
@@ -1702,7 +1702,7 @@ update_and_draw_frame_round :: () {
     // }
 
     // PERF: can this be keep_memory?
-    table_reset(*tile_ids_to_dwarfs);
+    table_reset(*tile_id_to_dwarf);
     table_reset(*tile_ids_to_goblins);
     table_reset(*tile_ids_to_outposts);
     table_reset(*tile_ids_to_shamans);
@@ -1736,7 +1736,7 @@ update_and_draw_frame_round :: () {
     // Populate caches
     {
         for * dwarf: dwarves {
-            table_set(*tile_ids_to_dwarfs, entity_get_canonical_tile_id(dwarf), dwarf);
+            table_set(*tile_id_to_dwarf, entity_get_canonical_tile_id(dwarf), dwarf);
         }
         
         for * goblin: goblins {
@@ -2519,7 +2519,7 @@ update_and_draw_frame_round :: () {
                                         if found {
                                             array_reset(*dwarf.tile_ids_on_path);
                                             array_copy(*dwarf.tile_ids_on_path, tile_ids_to_new_treasure);
-                                            table_set(*tile_ids_to_dwarfs, tile_ids_to_new_treasure[0], dwarf);
+                                            table_set(*tile_id_to_dwarf, tile_ids_to_new_treasure[0], dwarf);
                                             set_entity_direction_to_face_next_target(dwarf);
 
                                             // Shouldn't this be moving?... or nothing?
@@ -2598,7 +2598,7 @@ update_and_draw_frame_round :: () {
                                                 // TODO: extract this
                                                 array_reset(*(dwarf.tile_ids_on_path));
                                                 array_copy(*(dwarf.tile_ids_on_path), tile_ids_on_path);
-                                                table_set(*tile_ids_to_dwarfs, tile_ids_on_path[0], dwarf);
+                                                table_set(*tile_id_to_dwarf, tile_ids_on_path[0], dwarf);
                                                 set_entity_direction_to_face_next_target(dwarf);
 
                                                 dwarf.is_moving_quickly = true;
@@ -2795,7 +2795,7 @@ update_and_draw_frame_round :: () {
                                                         if found_next_iron_in_deposit {
                                                             array_reset(*dwarf.tile_ids_on_path);
                                                             array_copy(*dwarf.tile_ids_on_path, tile_ids_to_next_iron_tile);
-                                                            table_set(*tile_ids_to_dwarfs, tile_ids_to_next_iron_tile[0], dwarf);
+                                                            table_set(*tile_id_to_dwarf, tile_ids_to_next_iron_tile[0], dwarf);
                                                         }
                                                     }
 
@@ -2808,7 +2808,7 @@ update_and_draw_frame_round :: () {
 
                                                             array_reset(*dwarf.tile_ids_on_path);
                                                             array_copy(*dwarf.tile_ids_on_path, tile_ids_to_next_treasure_tile);
-                                                            table_set(*tile_ids_to_dwarfs, tile_ids_to_next_treasure_tile[0], dwarf);
+                                                            table_set(*tile_id_to_dwarf, tile_ids_to_next_treasure_tile[0], dwarf);
                                                         }
                                                     }
                                                 }
@@ -3300,7 +3300,7 @@ update_and_draw_frame_round :: () {
 
                             for tile_id_deltas_to_check_for_dwarves_relative_to_shaman_tile {
                                 neighbor_tile_id := shaman_tile_id + cast(s32) it.x + cast(s32) it.y;
-                                neighbor_has_dwarf := table_find(*tile_ids_to_dwarfs, neighbor_tile_id);
+                                neighbor_has_dwarf := table_find(*tile_id_to_dwarf, neighbor_tile_id);
                                 if neighbor_has_dwarf {
                                     found_dwarves_to_attack = true;
 
@@ -3414,8 +3414,8 @@ update_and_draw_frame_round :: () {
                             }
 
                             if it_index == xx ShamanAnimation.ATTACK_UP || it_index == xx ShamanAnimation.ATTACK_DOWN || it_index == xx ShamanAnimation.ATTACK_SIDE {
-                                dwarf_to_damage_1_found, dwarf_to_damage_1 := table_find(*tile_ids_to_dwarfs, tile_id_to_damage_1);
-                                dwarf_to_damage_2_found, dwarf_to_damage_2 := table_find(*tile_ids_to_dwarfs, tile_id_to_damage_2);
+                                dwarf_to_damage_1_found, dwarf_to_damage_1 := table_find(*tile_id_to_dwarf, tile_id_to_damage_1);
+                                dwarf_to_damage_2_found, dwarf_to_damage_2 := table_find(*tile_id_to_dwarf, tile_id_to_damage_2);
 
                                 // TODO: function
                                 if dwarf_to_damage_1_found {
@@ -3495,28 +3495,28 @@ update_and_draw_frame_round :: () {
                             found_dwarves_to_attack := false;
 
                             for tile_id: tile_ids_to_check_for_dwarves_north {
-                                neighbor_has_dwarf := table_find(*tile_ids_to_dwarfs, tile_id);
+                                neighbor_has_dwarf := table_find(*tile_id_to_dwarf, tile_id);
                                 if neighbor_has_dwarf {
                                     found_dwarves_to_attack = true;
                                     spider_queen.direction = .NORTH;
                                 }
                             }
                             for tile_id: tile_ids_to_check_for_dwarves_south {
-                                neighbor_has_dwarf := table_find(*tile_ids_to_dwarfs, tile_id);
+                                neighbor_has_dwarf := table_find(*tile_id_to_dwarf, tile_id);
                                 if neighbor_has_dwarf {
                                     found_dwarves_to_attack = true;
                                     spider_queen.direction = .SOUTH;
                                 }
                             }
                             for tile_id: tile_ids_to_check_for_dwarves_east {
-                                neighbor_has_dwarf := table_find(*tile_ids_to_dwarfs, tile_id);
+                                neighbor_has_dwarf := table_find(*tile_id_to_dwarf, tile_id);
                                 if neighbor_has_dwarf {
                                     found_dwarves_to_attack = true;
                                     spider_queen.direction = .EAST;
                                 }
                             }
                             for tile_id: tile_ids_to_check_for_dwarves_west {
-                                neighbor_has_dwarf := table_find(*tile_ids_to_dwarfs, tile_id);
+                                neighbor_has_dwarf := table_find(*tile_id_to_dwarf, tile_id);
                                 if neighbor_has_dwarf {
                                     found_dwarves_to_attack = true;
                                     spider_queen.direction = .WEST;
@@ -5593,7 +5593,7 @@ get_entities_on_tile :: (tile_id: s32, only_unwalkable_entities: bool) -> [..] *
     tile_has_outpost_on_it, outpost := table_find(*tile_ids_to_outposts, tile_id);
     if tile_has_outpost_on_it && !only_unwalkable_entities then array_add(*entities_on_tile, outpost);
 
-    tile_has_dwarf_on_it, dwarf := table_find(*tile_ids_to_dwarfs, tile_id);
+    tile_has_dwarf_on_it, dwarf := table_find(*tile_id_to_dwarf, tile_id);
     if tile_has_dwarf_on_it then array_add(*entities_on_tile, dwarf);
 
     tile_has_goblin_on_it, goblin:= table_find(*tile_ids_to_goblins, tile_id);
@@ -6868,7 +6868,7 @@ dwarf_warrior_patrol :: (dwarf: *Dwarf) -> continued_patrol: bool {
     // for more outpost floor.
     if is_tile_outpost_floor(tile_id_one_ahead) || is_tile_home_base_floor(tile_id_one_ahead) {
         array_reset(*dwarf.tile_ids_on_path); // We probably don't need to reset this here, but let's do it anyways.
-        tile_has_dwarf_on_it := table_contains(*tile_ids_to_dwarfs, tile_id_one_ahead);
+        tile_has_dwarf_on_it := table_contains(*tile_id_to_dwarf, tile_id_one_ahead);
 
         if tile_has_dwarf_on_it {
             direction_behind_dwarf := opposite_cardinal_direction(dwarf.direction);
@@ -6885,7 +6885,7 @@ dwarf_warrior_patrol :: (dwarf: *Dwarf) -> continued_patrol: bool {
         tile_id_to_the_right := get_tile_id_one_ahead_in_direction(dwarf_tile_id, direction_to_the_right);
 
         if is_tile_outpost_floor(tile_id_to_the_left) || is_tile_home_base_floor(tile_id_to_the_left) {
-            tile_to_the_left_has_dwarf_on_it := table_contains(*tile_ids_to_dwarfs, tile_id_to_the_left);
+            tile_to_the_left_has_dwarf_on_it := table_contains(*tile_id_to_dwarf, tile_id_to_the_left);
             if tile_to_the_left_has_dwarf_on_it {
                 direction_behind_dwarf := opposite_cardinal_direction(dwarf.direction);
                 tile_id_one_behind := get_tile_id_one_ahead_in_direction(dwarf_tile_id, direction_behind_dwarf);
@@ -6895,7 +6895,7 @@ dwarf_warrior_patrol :: (dwarf: *Dwarf) -> continued_patrol: bool {
             }
         }
         else if is_tile_outpost_floor(tile_id_to_the_right) || is_tile_home_base_floor(tile_id_to_the_right) {
-            tile_to_the_right_has_dwarf_on_it := table_contains(*tile_ids_to_dwarfs, tile_id_to_the_right);
+            tile_to_the_right_has_dwarf_on_it := table_contains(*tile_id_to_dwarf, tile_id_to_the_right);
             if tile_to_the_right_has_dwarf_on_it {
                 direction_behind_dwarf := opposite_cardinal_direction(dwarf.direction);
                 tile_id_one_behind := get_tile_id_one_ahead_in_direction(dwarf_tile_id, direction_behind_dwarf);
@@ -6912,7 +6912,7 @@ dwarf_warrior_patrol :: (dwarf: *Dwarf) -> continued_patrol: bool {
     if tile_id_to_move_to == 0 return false;
 
     array_add(*dwarf.tile_ids_on_path, tile_id_to_move_to);
-    table_set(*tile_ids_to_dwarfs, tile_id_to_move_to, dwarf);
+    table_set(*tile_id_to_dwarf, tile_id_to_move_to, dwarf);
     return true;
 }
 
@@ -6964,7 +6964,7 @@ deal_with_nearby_enemies :: (dwarf: *Dwarf) -> DealWithNearbyEnemyResult {
             } else if dwarf.dwarf_type == .WARRIOR {
                 array_reset(*dwarf.tile_ids_on_path);
                 array_copy(*dwarf.tile_ids_on_path, tile_ids_to_target);
-                table_set(*tile_ids_to_dwarfs, tile_ids_to_target[0], dwarf);
+                table_set(*tile_id_to_dwarf, tile_ids_to_target[0], dwarf);
 
                 dwarf.is_moving_quickly = true;
             }
@@ -7104,7 +7104,7 @@ reset_memory :: () {
 
     array_reset(*dwarves);
     table_reset(*dwarf_id_to_index);
-    table_reset(*tile_ids_to_dwarfs);
+    table_reset(*tile_id_to_dwarf);
 
     array_reset(*goblins);
     table_reset(*goblin_id_to_index);
@@ -7373,7 +7373,7 @@ try_to_set_dwarf_random_new_target :: (dwarf: *Dwarf, force: bool) -> SetDwarfRa
     // TODO: extract
     array_reset(*dwarf.tile_ids_on_path);
     array_add(*dwarf.tile_ids_on_path, new_target_tile_id);
-    table_set(*tile_ids_to_dwarfs, new_target_tile_id, dwarf);
+    table_set(*tile_id_to_dwarf, new_target_tile_id, dwarf);
     set_entity_direction_to_face_next_target(dwarf);
 
     return .DIRECTION_FOUND;
@@ -7392,7 +7392,7 @@ try_to_set_dwarf_target_to_one_block_in_the_direction_its_facing :: (dwarf: *Dwa
     // TODO: extract
     array_reset(*dwarf.tile_ids_on_path);
     array_add(*dwarf.tile_ids_on_path, new_target_tile_id);
-    table_set(*tile_ids_to_dwarfs, new_target_tile_id, dwarf);
+    table_set(*tile_id_to_dwarf, new_target_tile_id, dwarf);
 
     return .DIRECTION_FOUND;
 }
@@ -10960,7 +10960,7 @@ set_tile_ids_to_entity :: (T: Type) #expand
 // #modify { return uses_entity_with_as(cast(*Type_Info) T, Entity); }
 {
     `tile_ids_to_entity : Table(s32, *T);
-    #if      T == Dwarf       `tile_ids_to_entity = tile_ids_to_dwarfs;
+    #if      T == Dwarf       `tile_ids_to_entity = tile_id_to_dwarf;
     else #if T == Goblin      `tile_ids_to_entity = tile_ids_to_goblins;
     else #if T == Outpost     `tile_ids_to_entity = tile_ids_to_outposts;
     else #if T == Shaman      `tile_ids_to_entity = tile_ids_to_shamans;
