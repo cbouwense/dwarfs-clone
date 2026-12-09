@@ -1201,6 +1201,40 @@ main :: () {
 
 // Functions
 
+dwarf_tile_ids_to_target_set :: (dwarf: *Dwarf, tile_ids_to_target: [] s32) -> bool {
+    assert(tile_ids_to_target.count > 0);
+
+    // Check if the dwarf is even able to move to this new tile. If they can't, they're gonna
+    // have to wait.
+    can_move_to_proposed_tile := is_tile_id_walkable_for_entity(tile_ids_to_target[0], dwarf.id);
+    if !can_move_to_proposed_tile {
+        dwarf_transition_state(dwarf, .DECIDING);
+        return false;
+    }
+
+    array_reset(*dwarf.tile_ids_on_path);
+    array_copy(*dwarf.tile_ids_on_path, tile_ids_to_target);
+    table_set(*tile_id_to_dwarf, tile_ids_to_target[0], dwarf);
+    set_entity_direction_to_face_next_target(dwarf);
+    return true;
+}
+
+dwarf_tile_set :: (dwarf: *Dwarf, tile_id: s32) -> able_to_move_there: bool {
+    // Check if the dwarf is even able to move to this new tile. If they can't, they're gonna
+    // have to wait.
+    can_move_to_proposed_tile := is_tile_id_walkable_for_entity(tile_id, dwarf.id);
+    if !can_move_to_proposed_tile {
+        dwarf_transition_state(dwarf, .DECIDING);
+        return false;
+    }
+
+    array_reset(*dwarf.tile_ids_on_path);
+    array_add(*dwarf.tile_ids_on_path, tile_id);
+    table_set(*tile_id_to_dwarf, tile_id, dwarf);
+    set_entity_direction_to_face_next_target(dwarf);
+    return true;
+}
+
 spider_queen_attack :: (spider_queen: SpiderQueen) {
     dwarves_to_damage: [..] *Dwarf;
     tile_ids_to_damage := spider_queen_get_tile_ids_to_damage(spider_queen, spider_queen.direction);
@@ -2517,12 +2551,9 @@ update_and_draw_frame_round :: () {
                                         // Look for more treasure
                                         found, _, tile_ids_to_new_treasure := detect_tile_within_radius(dwarf_tile_id, 10, is_tile_treasure, true, dwarf.id);
                                         if found {
-                                            array_reset(*dwarf.tile_ids_on_path);
-                                            array_copy(*dwarf.tile_ids_on_path, tile_ids_to_new_treasure);
-                                            table_set(*tile_id_to_dwarf, tile_ids_to_new_treasure[0], dwarf);
                                             set_entity_direction_to_face_next_target(dwarf);
+                                            dwarf_tile_ids_to_target_set(dwarf, tile_ids_to_new_treasure);
 
-                                            // Shouldn't this be moving?... or nothing?
                                             dwarf_transition_state(dwarf, .DECIDING);
                                         }
                                     }
@@ -2595,15 +2626,12 @@ update_and_draw_frame_round :: () {
                                                 tile_ids_on_path.data  += 1;
                                                 tile_ids_on_path.count -= 1;
 
-                                                // TODO: extract this
-                                                array_reset(*(dwarf.tile_ids_on_path));
-                                                array_copy(*(dwarf.tile_ids_on_path), tile_ids_on_path);
-                                                table_set(*tile_id_to_dwarf, tile_ids_on_path[0], dwarf);
-                                                set_entity_direction_to_face_next_target(dwarf);
-
-                                                dwarf.is_moving_quickly = true;
-                                                is_dwarf_done_deciding = true;
-                                                dwarf_can_remain_undecided = !is_tile_id_walkable_for_entity(tile_ids_on_path[0], dwarf.id);
+                                                ok := dwarf_tile_ids_to_target_set(dwarf, tile_ids_on_path);
+                                                if ok {
+                                                    dwarf.is_moving_quickly = true;
+                                                    is_dwarf_done_deciding = true;
+                                                    dwarf_can_remain_undecided = false;
+                                                }
 
                                                 break;
                                             }
@@ -2654,47 +2682,43 @@ update_and_draw_frame_round :: () {
                                             dwarf_transition_state(dwarf, .MOVING);
                                         }
                                         // If it's unmined, then they'll have to mine it
-                                        else {
-                                            if is_tile_mineable(tile_id_next_in_dwarfs_path) {
-                                                dwarf_transition_state(dwarf, .MINING);
-                                                dwarf.tile_id_mining = tile_id_next_in_dwarfs_path;
+                                        else if is_tile_mineable(tile_id_next_in_dwarfs_path) {
+                                            dwarf_transition_state(dwarf, .MINING);
+                                            dwarf.tile_id_mining = tile_id_next_in_dwarfs_path;
 
-                                                // Set up the world state to accomodate the fact that the dwarf is about to mine this tile.
-                                                // Plus, do some sanity checks to make sure that everything looks good.
-                                                {
-                                                    // Add the tile the dwarf is about to mine to the global table of actively mined tiles and,
-                                                    // in doing so, set its health.
-                                                    new_health: s32;
-                                                    if      is_tile_dirt(tile_id_next_in_dwarfs_path) new_health = xx DIRT_HEALTH;
-                                                    else if is_tile_iron(tile_id_next_in_dwarfs_path) new_health = xx IRON_HEALTH;
-                                                    else if is_tile_wall(tile_id_next_in_dwarfs_path) new_health = xx WALL_HEALTH;
-                                                    else if (
-                                                        is_tile_water_still(dwarf.tile_id_mining) ||
-                                                        is_tile_water_flowing(dwarf.tile_id_mining) ||
-                                                        is_tile_lava_still(dwarf.tile_id_mining) ||
-                                                        is_tile_lava_flowing(dwarf.tile_id_mining)
-                                                    ) {
-                                                        // If you try to mine liquid, you're fucking banned
-                                                        array_add(*dwarf_ids_to_kill_this_frame, dwarf.id);
-                                                        is_dwarf_done_deciding = true;
-                                                    }
-                                                    else {
-                                                        print_vars(get_tile_by_id(tile_id_next_in_dwarfs_path));
-                                                        assert_soft(false, "Dwarf % tryna mine some weird ass shit (tile id %)", dwarf.id, tile_id_next_in_dwarfs_path);
-                                                    }
-
-                                                    tile := get_tile_by_id(tile_id_next_in_dwarfs_path);
-                                                    if tile then tile.health = xx new_health;
+                                            // Set up the world state to accomodate the fact that the dwarf is about to mine this tile.
+                                            // Plus, do some sanity checks to make sure that everything looks good.
+                                            {
+                                                // Add the tile the dwarf is about to mine to the global table of actively mined tiles and,
+                                                // in doing so, set its health.
+                                                new_health: s32;
+                                                if      is_tile_dirt(tile_id_next_in_dwarfs_path) new_health = xx DIRT_HEALTH;
+                                                else if is_tile_iron(tile_id_next_in_dwarfs_path) new_health = xx IRON_HEALTH;
+                                                else if is_tile_wall(tile_id_next_in_dwarfs_path) new_health = xx WALL_HEALTH;
+                                                else if (
+                                                    is_tile_water_still(dwarf.tile_id_mining) ||
+                                                    is_tile_water_flowing(dwarf.tile_id_mining) ||
+                                                    is_tile_lava_still(dwarf.tile_id_mining) ||
+                                                    is_tile_lava_flowing(dwarf.tile_id_mining)
+                                                ) {
+                                                    // If you try to mine liquid, you're fucking banned
+                                                    array_add(*dwarf_ids_to_kill_this_frame, dwarf.id);
+                                                    is_dwarf_done_deciding = true;
                                                 }
+                                                else {
+                                                    print_vars(get_tile_by_id(tile_id_next_in_dwarfs_path));
+                                                    assert_soft(false, "Dwarf % tryna mine some weird ass shit (tile id %)", dwarf.id, tile_id_next_in_dwarfs_path);
+                                                }
+
+                                                tile := get_tile_by_id(tile_id_next_in_dwarfs_path);
+                                                if tile then tile.health = xx new_health;
                                             }
-                                            // If it's unwalkable and unmineable, first of all I'm pretty sure this shouldn't have been on their path,
-                                            // but second of all, they're going to have to figure something else out then because this
-                                            // is a dead end.
-                                            else {
-                                                try_to_set_dwarf_random_new_target(dwarf, true);
-                                                dwarf_can_remain_undecided = true;
-                                                dwarf.is_moving_quickly    = false;
-                                            }
+                                        }
+                                        // If it's unwalkable and unmineable, they're going to have to wait. This can happen if they're
+                                        // trying to move to a tile that a dwarf is already occupying.
+                                        else {
+                                            dwarf_can_remain_undecided = true;
+                                            dwarf.is_moving_quickly    = false;
                                         }
                                     }
 
@@ -2707,8 +2731,7 @@ update_and_draw_frame_round :: () {
                                     target_tile_pos := get_tile_pos_by_id(target_tile_id);
 
                                     if dwarf.spawn_grace_period_ms <= 0 && !is_tile_id_walkable_for_entity(target_tile_id, dwarf.id) {
-                                        // TODO: yeah
-                                        // assert_soft(false, "Dwarf % is trying to move into the invalid tile %\n", dwarf.id, target_tile_id);
+                                        assert_soft(false, "Dwarf % is trying to move into the invalid tile %\n", dwarf.id, target_tile_id);
                                     }
 
                                     // Calculate the squared distance (use squared distances so we can avoid a sqrtf).
@@ -2793,9 +2816,7 @@ update_and_draw_frame_round :: () {
                                                         found_next_iron_in_deposit, _, tile_ids_to_next_iron_tile :=
                                                             detect_tile_within_radius(dwarf_tile_id, 3, is_tile_iron, false, dwarf.id);
                                                         if found_next_iron_in_deposit {
-                                                            array_reset(*dwarf.tile_ids_on_path);
-                                                            array_copy(*dwarf.tile_ids_on_path, tile_ids_to_next_iron_tile);
-                                                            table_set(*tile_id_to_dwarf, tile_ids_to_next_iron_tile[0], dwarf);
+                                                            dwarf_tile_ids_to_target_set(dwarf, tile_ids_to_next_iron_tile);
                                                         }
                                                     }
 
@@ -2806,9 +2827,7 @@ update_and_draw_frame_round :: () {
                                                             // Without doing this, the dwarf can end up being misaligned.
                                                             dwarf.pos = dwarf_tile.pos;
 
-                                                            array_reset(*dwarf.tile_ids_on_path);
-                                                            array_copy(*dwarf.tile_ids_on_path, tile_ids_to_next_treasure_tile);
-                                                            table_set(*tile_id_to_dwarf, tile_ids_to_next_treasure_tile[0], dwarf);
+                                                            dwarf_tile_ids_to_target_set(dwarf, tile_ids_to_next_treasure_tile);
                                                         }
                                                     }
                                                 }
@@ -5862,7 +5881,6 @@ get_dwarf_warriors_assigned_to_outpost_that_are_present_at_outpost :: (outpost: 
     return dwarf_warriors_present;
 }
 
-// TODO: the type punning in this makes me a little nervous
 entity_get_canonical_tile_id :: (entity: Entity) -> s32 {
     entity_kind := entity_get_kind_from_type(entity.type);
     if #complete entity_kind == {
@@ -6911,8 +6929,7 @@ dwarf_warrior_patrol :: (dwarf: *Dwarf) -> continued_patrol: bool {
     // you shouldn't try to mine through walls. This is handled elsewhere.
     if tile_id_to_move_to == 0 return false;
 
-    array_add(*dwarf.tile_ids_on_path, tile_id_to_move_to);
-    table_set(*tile_id_to_dwarf, tile_id_to_move_to, dwarf);
+    dwarf_tile_set(dwarf, tile_id_to_move_to);
     return true;
 }
 
@@ -6962,9 +6979,7 @@ deal_with_nearby_enemies :: (dwarf: *Dwarf) -> DealWithNearbyEnemyResult {
                 dwarf_transition_state(dwarf, .ATTACKING);
                 dwarf.is_moving_quickly = false;
             } else if dwarf.dwarf_type == .WARRIOR {
-                array_reset(*dwarf.tile_ids_on_path);
-                array_copy(*dwarf.tile_ids_on_path, tile_ids_to_target);
-                table_set(*tile_id_to_dwarf, tile_ids_to_target[0], dwarf);
+                dwarf_tile_ids_to_target_set(dwarf, tile_ids_to_target);
 
                 dwarf.is_moving_quickly = true;
             }
@@ -7370,11 +7385,7 @@ try_to_set_dwarf_random_new_target :: (dwarf: *Dwarf, force: bool) -> SetDwarfRa
     dwarf_tile_id := get_tile_id_by_pos(dwarf.pos);
     new_target_tile_id := get_neighbor_tile_id_by_direction(dwarf_tile_id, new_direction);
 
-    // TODO: extract
-    array_reset(*dwarf.tile_ids_on_path);
-    array_add(*dwarf.tile_ids_on_path, new_target_tile_id);
-    table_set(*tile_id_to_dwarf, new_target_tile_id, dwarf);
-    set_entity_direction_to_face_next_target(dwarf);
+    dwarf_tile_set(dwarf, new_target_tile_id);
 
     return .DIRECTION_FOUND;
 }
@@ -7389,10 +7400,7 @@ try_to_set_dwarf_target_to_one_block_in_the_direction_its_facing :: (dwarf: *Dwa
 
     new_target_tile_id := get_neighbor_tile_id_by_direction(dwarf_tile_id_current, dwarf.direction);
 
-    // TODO: extract
-    array_reset(*dwarf.tile_ids_on_path);
-    array_add(*dwarf.tile_ids_on_path, new_target_tile_id);
-    table_set(*tile_id_to_dwarf, new_target_tile_id, dwarf);
+    dwarf_tile_set(dwarf, new_target_tile_id);
 
     return .DIRECTION_FOUND;
 }
