@@ -1015,12 +1015,11 @@ SpiderQueen :: struct {
 }
 
 SpiderAnimation :: enum {
-    REVEAL      :: 0;
-    IDLE        :: 1;
-    ATTACK_UP   :: 2;
-    ATTACK_SIDE :: 3;
-    ATTACK_DOWN :: 4;
-    TOOT        :: 5;
+    IDLE        :: 0;
+    ATTACK_UP   :: 1;
+    ATTACK_SIDE :: 2;
+    ATTACK_DOWN :: 3;
+    WALK        :: 4;
 };
 
 SpiderState :: enum {
@@ -1327,28 +1326,6 @@ spider_queen_attack :: (spider_queen: SpiderQueen) {
     }
 }
 
-// spider_attack :: (spider: Spider) {
-//     dwarf_to_damage_found, dwarf_to_damage := table_find(*tile_id_to_dwarf, tile_id);
-
-//     // Hit check
-//     rng := random_get_within_range(0, 1);
-//     swing_connected := rng <= SPIDER_QUEEN_HIT_CHANCE;
-
-//     if swing_connected {
-//         // TODO: damage particles
-
-//         // TODO: generic entity damage function
-//         dwarf.hp -= SPIDER_ATTACK_DAMAGE_PER_SWING;
-
-//         if dwarf.hp <= 0 {
-//             kill_dwarf_by_id(dwarf.id);
-//             spider_transition_state(spider_queen, .SUMMONING);
-//         }
-//     } else {
-//         particle_create_miss_text(Vector2.{ dwarf.pos.x, dwarf.pos.y + TILEMAP_GENERAL_WORLD_HEIGHT * 0.5 });
-//     }
-// }
-
 spider_queen_get_tile_ids_to_damage :: (spider_queen: SpiderQueen, direction: Direction) -> [..] s32 {
     assert_soft(direction_is_cardinal(direction), "Expected a cardinal direction, but got %", spider_queen.direction);
 
@@ -1475,11 +1452,12 @@ initialize_round :: () {
         paths_to_draw_this_frame.allocator    = temp;
         alerts_to_draw_this_frame.allocator   = temp;
         outposts_to_draw_this_frame.allocator = temp;
-        tile_id_to_dwarf.allocator          = temp;
+        tile_id_to_dwarf.allocator            = temp;
         tile_ids_to_goblins.allocator         = temp;
         tile_ids_to_outposts.allocator        = temp;
         tile_ids_to_shamans.allocator         = temp;
         tile_ids_to_spider_queens.allocator   = temp;
+        tile_ids_to_spiders.allocator         = temp;
 
         tile_indices_to_draw_this_frame_iron_ore.allocator = temp;
     }
@@ -1824,6 +1802,7 @@ update_and_draw_frame_round :: () {
     table_reset(*tile_ids_to_outposts);
     table_reset(*tile_ids_to_shamans);
     table_reset(*tile_ids_to_spider_queens);
+    table_reset(*tile_ids_to_spiders);
     reset_temporary_storage();
 
     DT_MULTIPLIER_FAST_FORWARD :: 5;
@@ -1886,6 +1865,14 @@ update_and_draw_frame_round :: () {
             spider_queen_tile_ids := entity_get_tile_ids(spider_queen);
             for tile_id: spider_queen_tile_ids {
                 table_set(*tile_ids_to_spider_queens, tile_id, spider_queen);
+            }
+        }
+        
+        // PERF: caching this might not even be faster
+        for * spider: spiders {
+            spider_tile_ids := entity_get_tile_ids(spider);
+            for tile_id: spider_tile_ids {
+                table_set(*tile_ids_to_spiders, tile_id, spider);
             }
         }
     }
@@ -2665,10 +2652,12 @@ update_and_draw_frame_round :: () {
                                     // under strict orders to stand down.
                                     if !is_dwarf_done_deciding {
                                         if dwarf.ignore_goblins_for == 0 {
+                                            // TODO: how can I dry this up?
                                             detected_goblin, goblin, direction_of_goblin := detect_neighbor_cardinal(dwarf_tile_id, Goblin);
                                             detected_shaman, shaman, direction_of_shaman := detect_neighbor_cardinal(dwarf_tile_id, Shaman);
                                             detected_spider_queen, spider_queen, direction_of_spider_queen := detect_neighbor_cardinal(dwarf_tile_id, SpiderQueen);
-                                            detected := detected_goblin || detected_shaman || detected_spider_queen;
+                                            detected_spider, spider, direction_of_spider := detect_neighbor_cardinal(dwarf_tile_id, Spider);
+                                            detected := detected_goblin || detected_shaman || detected_spider_queen || detected_spider;
                                             
                                             if detected {
                                                 if detected_goblin {
@@ -2682,6 +2671,10 @@ update_and_draw_frame_round :: () {
                                                 else if detected_spider_queen {
                                                     dwarf.entity_id_attacking = spider_queen.id;
                                                     dwarf.direction = direction_of_spider_queen;
+                                                }
+                                                else if detected_spider {
+                                                    dwarf.entity_id_attacking = spider.id;
+                                                    dwarf.direction = direction_of_spider;
                                                 }
                                                 else {
                                                     assert_soft(false, "Dwarf % thought it detected an enemy entity, but actually didn't?", dwarf.id);
@@ -2923,11 +2916,14 @@ update_and_draw_frame_round :: () {
                                     }
 
                                 case .ATTACKING;
+                                    // TODO: dry this up
+                                    //
                                     // Make sure the entity is still alive, it's possible that other dwarves have killed it this frame.
                                     goblin_found, goblin_index := table_find(*goblin_id_to_index, dwarf.entity_id_attacking);
                                     shaman_found, shaman_index := table_find(*shaman_id_to_index, dwarf.entity_id_attacking);
                                     spider_queen_found, spider_queen_index := table_find(*spider_queen_id_to_index, dwarf.entity_id_attacking);
-                                    found := goblin_found || shaman_found || spider_queen_found;
+                                    spider_found, spider_index := table_find(*spider_id_to_index, dwarf.entity_id_attacking);
+                                    found := goblin_found || shaman_found || spider_queen_found || spider_found;
 
                                     if found {
                                         // TODO: extract this
@@ -2935,6 +2931,7 @@ update_and_draw_frame_round :: () {
                                         if goblin_found then entity = cast(*Entity) *(goblins[goblin_index]);
                                         else if shaman_found then entity = cast(*Entity) *(shamans[shaman_index]);
                                         else if spider_queen_found then entity = cast(*Entity) *(spider_queens[spider_queen_index]);
+                                        else if spider_found then entity = cast(*Entity) *(spiderss[spider_index]);
                                         else assert_soft(false, "Dwarf % thought it detected an enemy, but actually didn't?", dwarf.id);
 
                                         entity_canonical_tile_id := entity_get_canonical_tile_id(entity);
@@ -2961,7 +2958,9 @@ update_and_draw_frame_round :: () {
                                                     entity.hp -= damage;
 
                                                     if entity.hp <= 0 {
-                                                        if goblin_found then kill_goblin_by_id(entity.id);
+                                                        if goblin_found {
+                                                            kill_goblin_by_id(entity.id);
+                                                        }
                                                         else if shaman_found {
                                                             particle_create_shaman_death(entity.pos);
                                                             kill_shaman_by_id(entity.id);
@@ -2969,6 +2968,9 @@ update_and_draw_frame_round :: () {
                                                         else if spider_queen_found {
                                                             particle_create_spider_queen_death(entity.pos);
                                                             kill_spider_queen_by_id(entity.id);
+                                                        }
+                                                        else if spider_found {
+                                                            kill_spider_by_id(entity.id);
                                                         }
                                                         dwarf_transition_state(dwarf, .DECIDING);
                                                     }
@@ -3714,6 +3716,55 @@ update_and_draw_frame_round :: () {
                     }
                 }
                 update_spider_queens();
+
+                update_spiders :: () {
+                    for *spider: spiders {
+                        spider_tile_id := get_tile_id_by_pos(spider_queen.pos);
+
+                        if #complete spider.state == {
+                            case .IDLE;
+                            case .DECIDING;
+                            case .ATTACKING;
+                            case .MOVING;
+                        }
+
+                        // Update timers
+                        if spider.attack_cooldown_ms > 0 then spider.attack_cooldown_ms -= xx (context.dt_seconds * 1000);
+
+                        // Update direction facing
+                        if spider.direction == .EAST then spider.is_facing_left = false;
+                        if spider.direction == .WEST then spider.is_facing_left = true;
+
+                        for *anim: spider.animations {
+                            if !anim.active continue;
+
+                            animation_will_play_last_frame_this_frame := sprite_update(anim, context.dt_seconds);
+                            attack_action_frame := -1;
+
+                            if (it_index == xx SpiderAnimation.ATTACK_UP) {
+                                attack_action_frame = SPIDER_ANIMATION_ATTACK_UP_FRAME_ACTION;
+                            }
+                            else if (it_index == xx SpiderAnimation.ATTACK_SIDE) {
+                                attack_action_frame = SPIDER_ANIMATION_ATTACK_SIDE_FRAME_ACTION;
+                            }
+                            else if (it_index == xx SpiderAnimation.ATTACK_DOWN) {
+                                attack_action_frame = SPIDER_ANIMATION_ATTACK_DOWN_FRAME_ACTION;
+                            }
+
+                            if sprite_animation_get_current_frame(anim) == attack_action_frame && !spider.did_anim_action {
+                                spider.did_anim_action = true;
+                                // TODO: spider attack
+                            }
+
+                            if animation_will_play_last_frame_this_frame {
+                                // TODO: why was this here? seems wrong? should probably remove from spider queen
+                                // spider_transition_state(spider, SpiderQueenState.IDLE);
+                                spider.did_anim_action = false;
+                            }
+                        }
+                    }
+                }
+                update_spiders();
 
                 // Update liquid timers
                 should_spread_lava_this_frame := context.game_state.lava_flow_cooldown_ms <= 0;
@@ -4605,6 +4656,36 @@ update_and_draw_frame_round :: () {
                 }
                 draw_spider_queens();
 
+                // Draw spiders
+                draw_spiders :: () {
+                    // TODO: I feel like this all needs to be DRY'd up
+                    for spider: spiders_to_draw_this_frame {
+                        found := false;
+                        for anim: spider.animations {
+                            if !anim.active continue;
+                            found = true;
+
+                            sprite_dest := Vector2.{
+                                spider.pos.x - TILEMAP_SPIDER_TILE_PADDING_X,
+                                spider.pos.y - TILEMAP_SPIDER_TILE_PADDING_Y,
+                            };
+
+                            sprite_draw(
+                                anim,
+                                sprite_dest,
+                                xx TILEMAP_SPIDER_WORLD_WIDTH_SCALED,
+                                xx TILEMAP_SPIDER_WORLD_HEIGHT_SCALED,
+                                TILEMAP_SPIDER_TILE_WIDTH,
+                                TILEMAP_SPIDER_TILE_HEIGHT,
+                                spider.is_facing_left,
+
+                            );
+                        }
+                        assert(found, "Spider % had no animation active\n", spider_queen.id);
+                    }
+                }
+                draw_spiders();
+
                 // Draw hovered tile / onion skins
                 draw_hovered_tile_or_onion_skins :: () {
                     hovered_tile_rect := get_tile_rect_that_pos_is_within(get_world_width(), get_world_height(), TILEMAP_GENERAL_WORLD_WIDTH, TILEMAP_GENERAL_WORLD_HEIGHT, context.mouse_pos_in_world);
@@ -4779,6 +4860,19 @@ update_and_draw_frame_round :: () {
                             center := Vector2.{
                                 spider_queen.pos.x + TILEMAP_GENERAL_TILE_WIDTH * 1.0,
                                 spider_queen.pos.y + TILEMAP_GENERAL_TILE_HEIGHT * 1.0,
+                            };
+
+                            draw_light_circle_gradient(
+                                center,
+                                210.0,
+                                Color.{ 25, 45, 250, 255 }
+                            );
+                        }
+
+                        for spider: spiders {
+                            center := Vector2.{
+                                spider.pos.x + TILEMAP_GENERAL_TILE_WIDTH * 1.0,
+                                spider.pos.y + TILEMAP_GENERAL_TILE_HEIGHT * 1.0,
                             };
 
                             draw_light_circle_gradient(
@@ -5153,6 +5247,14 @@ update_and_draw_frame_round :: () {
                         if context.metagame.debug_mode {
                             if CheckCollisionPointRec(context.mouse_pos_in_world, Rectangle.{ spider_queen.pos.x, spider_queen.pos.y, TILEMAP_SPIDER_QUEEN_WORLD_WIDTH, TILEMAP_SPIDER_QUEEN_WORLD_HEIGHT }) {
                                 debug_with_raylib_draw_text(spider_queen, 10, *debug_text_y);
+                            }
+                        }
+                    }
+
+                    for spider: spiders_to_draw_this_frame {
+                        if context.metagame.debug_mode {
+                            if CheckCollisionPointRec(context.mouse_pos_in_world, Rectangle.{ spider.pos.x, spider.pos.y, TILEMAP_GENERAL_WORLD_WIDTH, TILEMAP_GENERAL_WORLD_HEIGHT }) {
+                                debug_with_raylib_draw_text(spider, 10, *debug_text_y);
                             }
                         }
                     }
@@ -5745,6 +5847,9 @@ get_entities_on_tile :: (tile_id: s32, only_unwalkable_entities: bool) -> [..] *
 
     tile_has_spider_queen_on_it, spider_queen := table_find(*tile_ids_to_spider_queens, tile_id);
     if tile_has_spider_queen_on_it then array_add(*entities_on_tile, spider_queen);
+
+    tile_has_spider_on_it, spider := table_find(*tile_ids_to_spider, tile_id);
+    if tile_has_spider_on_it then array_add(*entities_on_tile, spider);
 
     return entities_on_tile;
 }
@@ -7078,6 +7183,7 @@ deal_with_nearby_enemies :: (dwarf: *Dwarf) -> DealWithNearbyEnemyResult {
     detected_goblin, goblin, tile_ids_to_goblin_target := detect_entity_within_radius(Goblin, dwarf_tile_id, 3, true, dwarf.id);
     detected_shaman, shaman, tile_ids_to_shaman_target := detect_entity_within_radius(Shaman, dwarf_tile_id, 3, true, dwarf.id);
     detected_spider_queen, spider_queen, tile_ids_to_spider_queen_target := detect_entity_within_radius(SpiderQueen, dwarf_tile_id, 3, true, dwarf.id);
+    detected_spider, spider, tile_ids_to_spider_target := detect_entity_within_radius(Spider, dwarf_tile_id, 3, true, dwarf.id);
     detected := detected_goblin || detected_shaman || detected_spider_queen;
     
     if detected {
@@ -7094,6 +7200,10 @@ deal_with_nearby_enemies :: (dwarf: *Dwarf) -> DealWithNearbyEnemyResult {
         else if detected_spider_queen {
             entity = cast(*Entity) *spider_queen;
             tile_ids_to_target = tile_ids_to_spider_queen_target;
+        }
+        else if detected_spider {
+            entity = cast(*Entity) *spider;
+            tile_ids_to_target = tile_ids_to_spider_target;
         }
         else {
             assert_soft(false, "Dwarf % thought he detected an enemy, but actually didn't", dwarf.id);
@@ -7245,6 +7355,10 @@ reset_memory :: () {
     array_reset(*spider_queens);
     table_reset(*spider_queen_id_to_index);
     table_reset(*tile_ids_to_spider_queens);
+
+    array_reset(*spiders);
+    table_reset(*spider_id_to_index);
+    table_reset(*tile_ids_to_spiders);
 
     array_reset(*outposts);
     table_reset(*outpost_id_to_index);
@@ -9092,6 +9206,10 @@ create_spider_queen :: (pos: Vector2) -> SpiderQueen {
     try_to_play_sound(SoundEffectType.SPIDER_QUEEN_REVEAL, true);
 
     return spider_queen;
+}
+
+create_spider :: (pos: Vector2) -> Spider {
+    // YOU WERE JUST CREATING SPIDERS
 }
 
 create_outpost :: (pos: Vector2, is_home_base: bool) -> Outpost {
