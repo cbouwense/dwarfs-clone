@@ -5610,28 +5610,8 @@ draw_light_circle_gradient :: (
     DrawCircleGradient(xx center.x, xx center.y, radius, color, edge_color);
 }
 
-entity_set_attack_animation_based_on_direction :: (entity: *$T) #modify {
-    info := cast(*Type_Info) T;
-    if info.type != .STRUCT return false;
-    info_struct := cast(*Type_Info_Struct) T;
-
-    is_entity := false;
-    has_moveable := false;
-
-    for member: info_struct.members {
-        if member.type.type != .STRUCT continue;
-        member_struct_ti := cast(*Type_Info_Struct) member.type;
-        if member.flags | .AS    && member_struct_ti.name == "Entity"   {
-            is_entity = true;
-        }
-        if member.flags | .USING && member_struct_ti.name == "Moveable" {
-            has_moveable = true;
-        }
-        if is_entity && has_moveable break;
-    }
-
-    return is_entity && has_moveable;
-} {
+entity_set_attack_animation_based_on_direction :: (entity: *$T/interface Moveable)
+{
     entity_kind := entity_get_kind_from_type(entity.type);
     if #complete entity_kind == {
         case .Shaman;
