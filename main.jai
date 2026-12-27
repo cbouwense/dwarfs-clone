@@ -89,18 +89,18 @@ DWARF_WARRIOR_ANIMATION_IDLE_FRAME_DURATION_MS  :: 100;
 DWARF_WARRIOR_ANIMATION_WALK_START_FRAME        :: 6;
 DWARF_WARRIOR_ANIMATION_WALK_FRAME_COUNT        :: 8;
 DWARF_WARRIOR_ANIMATION_WALK_FRAME_DURATION_MS  :: 100;
-DWARF_WARRIOR_ANIMATION_CHOP_DOWN_START_FRAME       :: 14;
-DWARF_WARRIOR_ANIMATION_CHOP_DOWN_FRAME_COUNT       :: 7;
-DWARF_WARRIOR_ANIMATION_CHOP_DOWN_FRAME_ACTION      :: 17;
-DWARF_WARRIOR_ANIMATION_CHOP_DOWN_FRAME_DURATION_MS :: 100;
-DWARF_WARRIOR_ANIMATION_CHOP_SIDE_START_FRAME       :: 21;
-DWARF_WARRIOR_ANIMATION_CHOP_SIDE_FRAME_COUNT       :: 7;
-DWARF_WARRIOR_ANIMATION_CHOP_SIDE_FRAME_ACTION      :: 24;
-DWARF_WARRIOR_ANIMATION_CHOP_SIDE_FRAME_DURATION_MS :: 100;
-DWARF_WARRIOR_ANIMATION_CHOP_UP_START_FRAME         :: 28;
-DWARF_WARRIOR_ANIMATION_CHOP_UP_FRAME_COUNT         :: 7;
-DWARF_WARRIOR_ANIMATION_CHOP_UP_FRAME_ACTION        :: 31;
-DWARF_WARRIOR_ANIMATION_CHOP_UP_FRAME_DURATION_MS   :: 100;
+DWARF_WARRIOR_ANIMATION_ATTACK_DOWN_START_FRAME       :: 14;
+DWARF_WARRIOR_ANIMATION_ATTACK_DOWN_FRAME_COUNT       :: 7;
+DWARF_WARRIOR_ANIMATION_ATTACK_DOWN_FRAME_ACTION      :: 17;
+DWARF_WARRIOR_ANIMATION_ATTACK_DOWN_FRAME_DURATION_MS :: 100;
+DWARF_WARRIOR_ANIMATION_ATTACK_SIDE_START_FRAME       :: 21;
+DWARF_WARRIOR_ANIMATION_ATTACK_SIDE_FRAME_COUNT       :: 7;
+DWARF_WARRIOR_ANIMATION_ATTACK_SIDE_FRAME_ACTION      :: 24;
+DWARF_WARRIOR_ANIMATION_ATTACK_SIDE_FRAME_DURATION_MS :: 100;
+DWARF_WARRIOR_ANIMATION_ATTACK_UP_START_FRAME         :: 28;
+DWARF_WARRIOR_ANIMATION_ATTACK_UP_FRAME_COUNT         :: 7;
+DWARF_WARRIOR_ANIMATION_ATTACK_UP_FRAME_ACTION        :: 31;
+DWARF_WARRIOR_ANIMATION_ATTACK_UP_FRAME_DURATION_MS   :: 100;
 DWARF_WARRIOR_ANIMATION_DIE_START_FRAME         :: 38;
 DWARF_WARRIOR_ANIMATION_DIE_FRAME_COUNT         :: 7;
 DWARF_WARRIOR_ANIMATION_DIE_FRAME_DURATION_MS   :: 100;
@@ -164,6 +164,35 @@ SPIDER_QUEEN_ATTACK_DAMAGE_PER_SWING :: 75;
 SPIDER_QUEEN_HIT_CHANCE :: 0.80; // TODO: will have to be based on level
 SPIDER_QUEEN_SPAWN_ENABLED :: true;
 SPIDER_QUEEN_STARTING_HP :: 3000;
+
+SPIDER_ANIMATION_REVEAL_START_FRAME            :: 33;
+SPIDER_ANIMATION_REVEAL_FRAME_COUNT            :: 9;
+SPIDER_ANIMATION_REVEAL_FRAME_DURATION_MS      :: 100;
+SPIDER_ANIMATION_IDLE_START_FRAME              :: 1;
+SPIDER_ANIMATION_IDLE_FRAME_COUNT              :: 8;
+SPIDER_ANIMATION_IDLE_FRAME_DURATION_MS        :: 100;
+SPIDER_ANIMATION_ATTACK_UP_START_FRAME         :: 9;
+SPIDER_ANIMATION_ATTACK_UP_FRAME_COUNT         :: 8;
+SPIDER_ANIMATION_ATTACK_UP_FRAME_DURATION_MS   :: 100;
+SPIDER_ANIMATION_ATTACK_UP_FRAME_ACTION        :: 13;
+SPIDER_ANIMATION_ATTACK_SIDE_START_FRAME       :: 25;
+SPIDER_ANIMATION_ATTACK_SIDE_FRAME_COUNT       :: 8;
+SPIDER_ANIMATION_ATTACK_SIDE_FRAME_DURATION_MS :: 100;
+SPIDER_ANIMATION_ATTACK_SIDE_FRAME_ACTION      :: 28;
+SPIDER_ANIMATION_ATTACK_DOWN_START_FRAME       :: 17;
+SPIDER_ANIMATION_ATTACK_DOWN_FRAME_COUNT       :: 8;
+SPIDER_ANIMATION_ATTACK_DOWN_FRAME_DURATION_MS :: 100;
+SPIDER_ANIMATION_ATTACK_DOWN_FRAME_ACTION      :: 21;
+SPIDER_ANIMATION_SUMMON_START_FRAME            :: 42;
+SPIDER_ANIMATION_SUMMON_FRAME_COUNT            :: 8;
+SPIDER_ANIMATION_SUMMON_FRAME_DURATION_MS      :: 50;
+SPIDER_ANIMATION_SUMMON_FRAME_ACTION           :: 46;
+
+SPIDER_ATTACK_COOLDOWN_MS :: 2000;
+SPIDER_ATTACK_DAMAGE_PER_SWING :: 25;
+SPIDER_HIT_CHANCE :: 0.80; // TODO: will have to be based on level
+SPIDER_SPAWN_ENABLED :: true;
+SPIDER_STARTING_HP :: 300;
 
 GOBLIN_MOVE_SPEED :: 20;
 GOBLIN_ATTACK_COOLDOWN_MS :: 1000;
@@ -871,12 +900,12 @@ DwarfAnimationMiner :: enum {
 };
 
 DwarfAnimationWarrior :: enum {
-    IDLE      :: 0;
-    WALK      :: 1;
-    CHOP_DOWN :: 2;
-    CHOP_SIDE :: 3;
-    CHOP_UP   :: 4;
-    DIE       :: 5;
+    IDLE        :: 0;
+    WALK        :: 1;
+    ATTACK_DOWN :: 2;
+    ATTACK_SIDE :: 3;
+    ATTACK_UP   :: 4;
+    DIE         :: 5;
 };
 
 Dwarf :: struct {
@@ -903,7 +932,7 @@ Dwarf :: struct {
 GoblinAnimation :: enum {
     IDLE :: 0;
     WALK :: 1;
-    CHOP :: 2;
+    ATTACK :: 2;
     DIE  :: 3;
 };
 
@@ -983,6 +1012,33 @@ SpiderQueen :: struct {
     attack_cooldown_ms : s32;
     summon_cooldown_ms : s32;
     tile_id_to_spawn_plague_on : s32;
+}
+
+SpiderAnimation :: enum {
+    REVEAL      :: 0;
+    IDLE        :: 1;
+    ATTACK_UP   :: 2;
+    ATTACK_SIDE :: 3;
+    ATTACK_DOWN :: 4;
+    TOOT        :: 5;
+};
+
+SpiderState :: enum {
+    IDLE      :: 0;
+    DECIDING  :: 1;
+    ATTACKING :: 2;
+    MOVING    :: 3;
+}
+
+Spider :: struct {
+    #as using entity: Entity;
+    type = Spider;
+    
+    using move: Moveable;
+    using anim: Animated;
+    
+    state : SpiderState;
+    attack_cooldown_ms : s32;
 }
 
 // EntityKind :: 
@@ -1088,6 +1144,10 @@ spider_queens : [..] SpiderQueen;
 spider_queen_id_to_index : Table(s32, s64);
 spider_queens_to_draw_this_frame : [..] SpiderQueen;
 
+spiders : [..] SpiderQueen;
+spider_id_to_index : Table(s32, s64);
+spiders_to_draw_this_frame : [..] SpiderQueen;
+
 particles : [..] Particle;
 particle_id_to_index : Table(s32, s64);
 particles_to_draw_this_frame : [..] Particle;     
@@ -1098,11 +1158,12 @@ path_being_traced_2 : Path;
 paths : [..] Path;
 paths_to_draw_this_frame : [..] Path;
 
-tile_id_to_dwarf        : Table(s32, *Dwarf);
+tile_id_to_dwarf          : Table(s32, *Dwarf);
 tile_ids_to_goblins       : Table(s32, *Goblin);
 tile_ids_to_outposts      : Table(s32, *Outpost);
 tile_ids_to_shamans       : Table(s32, *Shaman);
 tile_ids_to_spider_queens : Table(s32, *SpiderQueen);
+tile_ids_to_spiders       : Table(s32, *Spider);
 
 alerts             : [..] Alert;
 alerts_to_draw_this_frame : [..] Alert;
@@ -1265,6 +1326,28 @@ spider_queen_attack :: (spider_queen: SpiderQueen) {
         }
     }
 }
+
+// spider_attack :: (spider: Spider) {
+//     dwarf_to_damage_found, dwarf_to_damage := table_find(*tile_id_to_dwarf, tile_id);
+
+//     // Hit check
+//     rng := random_get_within_range(0, 1);
+//     swing_connected := rng <= SPIDER_QUEEN_HIT_CHANCE;
+
+//     if swing_connected {
+//         // TODO: damage particles
+
+//         // TODO: generic entity damage function
+//         dwarf.hp -= SPIDER_ATTACK_DAMAGE_PER_SWING;
+
+//         if dwarf.hp <= 0 {
+//             kill_dwarf_by_id(dwarf.id);
+//             spider_transition_state(spider_queen, .SUMMONING);
+//         }
+//     } else {
+//         particle_create_miss_text(Vector2.{ dwarf.pos.x, dwarf.pos.y + TILEMAP_GENERAL_WORLD_HEIGHT * 0.5 });
+//     }
+// }
 
 spider_queen_get_tile_ids_to_damage :: (spider_queen: SpiderQueen, direction: Direction) -> [..] s32 {
     assert_soft(direction_is_cardinal(direction), "Expected a cardinal direction, but got %", spider_queen.direction);
@@ -3123,7 +3206,6 @@ update_and_draw_frame_round :: () {
                                     } else {
                                         found, entity_index = table_find(*outpost_id_to_index, goblin.entity_id_attacking);
                                         if found {
-                                            print_vars(found, entity_index, outposts.data);
                                             entity = *outposts[entity_index];
 
                                             // If this goblin is attacking the home base
@@ -3156,7 +3238,7 @@ update_and_draw_frame_round :: () {
 
                                         if !stop_trying_to_attack {
                                             // TODO: probably want a function for this
-                                            anim_index   : s64 = xx GoblinAnimation.CHOP;
+                                            anim_index   : s64 = xx GoblinAnimation.ATTACK;
                                             action_frame := GOBLIN_ANIMATION_ATTACK_FRAME_ACTION;
 
                                             frame := sprite_animation_get_current_frame(goblin.animations[anim_index]);
@@ -3350,7 +3432,7 @@ update_and_draw_frame_round :: () {
                                     shaman.attack_cooldown_ms -= xx (context.dt_seconds * 1000);
                                 } else {
                                     shaman.attack_cooldown_ms = SHAMAN_ATTACK_COOLDOWN_MS;
-                                    shaman_set_attack_animation_based_on_direction(shaman);
+                                    entity_set_attack_animation_based_on_direction(shaman);
                                 }
                             }
                             case .SUMMONING; {
@@ -3549,7 +3631,7 @@ update_and_draw_frame_round :: () {
                             case .ATTACKING; {
                                 if spider_queen.attack_cooldown_ms <= 0 {
                                     spider_queen.attack_cooldown_ms = SPIDER_QUEEN_ATTACK_COOLDOWN_MS;
-                                    spider_queen_set_attack_animation_based_on_direction(spider_queen);
+                                    entity_set_attack_animation_based_on_direction(spider_queen);
                                 }
                             }
                             case .SUMMONING; {
@@ -5528,25 +5610,85 @@ draw_light_circle_gradient :: (
     DrawCircleGradient(xx center.x, xx center.y, radius, color, edge_color);
 }
 
-// TODO: extract
-shaman_set_attack_animation_based_on_direction :: (shaman: *Shaman) {
-    if shaman.direction == {
-        case .NORTH; entity_set_active_animation(shaman, xx ShamanAnimation.ATTACK_UP);
-        case .SOUTH; entity_set_active_animation(shaman, xx ShamanAnimation.ATTACK_DOWN);
-        case .EAST;  entity_set_active_animation(shaman, xx ShamanAnimation.ATTACK_SIDE);
-        case .WEST;  entity_set_active_animation(shaman, xx ShamanAnimation.ATTACK_SIDE);
-        case; assert_soft(false, "Expected shaman % to be facing a cardinal direction, but found its direction to be %\n", shaman.id, shaman.direction);
-    }
-}
+entity_set_attack_animation_based_on_direction :: (entity: *$T) #modify {
+    info := cast(*Type_Info) T;
+    if info.type != .STRUCT return false;
+    info_struct := cast(*Type_Info_Struct) T;
 
-// TODO: extract
-spider_queen_set_attack_animation_based_on_direction :: (spider_queen: *SpiderQueen) {
-    if spider_queen.direction == {
-        case .NORTH; entity_set_active_animation(spider_queen, xx SpiderQueenAnimation.ATTACK_UP);
-        case .SOUTH; entity_set_active_animation(spider_queen, xx SpiderQueenAnimation.ATTACK_DOWN);
-        case .EAST;  entity_set_active_animation(spider_queen, xx SpiderQueenAnimation.ATTACK_SIDE);
-        case .WEST;  entity_set_active_animation(spider_queen, xx SpiderQueenAnimation.ATTACK_SIDE);
-        case; assert_soft(false, "Expected spider_queen % to be facing a cardinal direction, but found its direction to be %\n", spider_queen.id, spider_queen.direction);
+    is_entity := false;
+    has_moveable := false;
+
+    for member: info_struct.members {
+        if member.type.type != .STRUCT continue;
+        member_struct_ti := cast(*Type_Info_Struct) member.type;
+        if member.flags | .AS    && member_struct_ti.name == "Entity"   {
+            is_entity = true;
+        }
+        if member.flags | .USING && member_struct_ti.name == "Moveable" {
+            has_moveable = true;
+        }
+        if is_entity && has_moveable break;
+    }
+
+    return is_entity && has_moveable;
+} {
+    entity_kind := entity_get_kind_from_type(entity.type);
+    if #complete entity_kind == {
+        case .Shaman;
+            if entity.direction == {
+                case .NORTH; entity_set_active_animation(entity, xx ShamanAnimation.ATTACK_UP);
+                case .SOUTH; entity_set_active_animation(entity, xx ShamanAnimation.ATTACK_DOWN);
+                case .EAST;  entity_set_active_animation(entity, xx ShamanAnimation.ATTACK_SIDE);
+                case .WEST;  entity_set_active_animation(entity, xx ShamanAnimation.ATTACK_SIDE);
+                case; assert_soft(false, "Expected entity % to be facing a cardinal direction, but found its direction to be %\n", entity.id, entity.direction);
+            }
+        case .SpiderQueen;
+            if entity.direction == {
+                case .NORTH; entity_set_active_animation(entity, xx SpiderQueenAnimation.ATTACK_UP);
+                case .SOUTH; entity_set_active_animation(entity, xx SpiderQueenAnimation.ATTACK_DOWN);
+                case .EAST;  entity_set_active_animation(entity, xx SpiderQueenAnimation.ATTACK_SIDE);
+                case .WEST;  entity_set_active_animation(entity, xx SpiderQueenAnimation.ATTACK_SIDE);
+                case; assert_soft(false, "Expected entity % to be facing a cardinal direction, but found its direction to be %\n", entity.id, entity.direction);
+            }
+        case .Spider;
+            if entity.direction == {
+                case .NORTH; entity_set_active_animation(entity, xx SpiderAnimation.ATTACK_UP);
+                case .SOUTH; entity_set_active_animation(entity, xx SpiderAnimation.ATTACK_DOWN);
+                case .EAST;  entity_set_active_animation(entity, xx SpiderAnimation.ATTACK_SIDE);
+                case .WEST;  entity_set_active_animation(entity, xx SpiderAnimation.ATTACK_SIDE);
+                case; assert_soft(false, "Expected entity % to be facing a cardinal direction, but found its direction to be %\n", entity.id, entity.direction);
+            }
+        case .Dwarf;
+            dwarf := cast(*Dwarf) entity;
+            if #complete dwarf.dwarf_type == {
+                case .MINER;
+                    if dwarf.direction == {
+                        case .NORTH; entity_set_active_animation(entity, xx DwarfAnimationMiner.MINE_UP);
+                        case .SOUTH; entity_set_active_animation(entity, xx DwarfAnimationMiner.MINE_DOWN);
+                        case .EAST;  entity_set_active_animation(entity, xx DwarfAnimationMiner.MINE_SIDE);
+                        case .WEST;  entity_set_active_animation(entity, xx DwarfAnimationMiner.MINE_SIDE);
+                        case; assert_soft(false, "Expected entity % to be facing a cardinal direction, but found its direction to be %\n", entity.id, entity.direction);
+                    }
+                case .WARRIOR;
+                    if entity.direction == {
+                        case .NORTH; entity_set_active_animation(entity, xx DwarfAnimationWarrior.ATTACK_UP);
+                        case .SOUTH; entity_set_active_animation(entity, xx DwarfAnimationWarrior.ATTACK_DOWN);
+                        case .EAST;  entity_set_active_animation(entity, xx DwarfAnimationWarrior.ATTACK_SIDE);
+                        case .WEST;  entity_set_active_animation(entity, xx DwarfAnimationWarrior.ATTACK_SIDE);
+                        case; assert_soft(false, "Expected entity % to be facing a cardinal direction, but found its direction to be %\n", entity.id, entity.direction);
+                    }
+            }
+        case .Goblin;
+            entity_set_active_animation(entity, xx GoblinAnimation.ATTACK);
+            // if entity.direction == {
+            //     case .NORTH; entity_set_active_animation(goblin, xx GoblinAnimation.ATTACK);
+            //     case .SOUTH; entity_set_active_animation(goblin, xx GoblinAnimation.ATTACK);
+            //     case .EAST;  entity_set_active_animation(goblin, xx GoblinAnimation.ATTACK);
+            //     case .WEST;  entity_set_active_animation(goblin, xx GoblinAnimation.ATTACK);
+            //     case; assert_soft(false, "Expected shaman % to be facing a cardinal direction, but found its direction to be %\n", entity.id, entity.direction);
+            // }
+        case .Outpost;
+            assert(false, "Tried to set Outpost % attack direction", entity.id);
     }
 }
 
@@ -5881,6 +6023,7 @@ get_dwarf_warriors_assigned_to_outpost_that_are_present_at_outpost :: (outpost: 
     return dwarf_warriors_present;
 }
 
+// TODO: some sort of way to know whether something is moveable, and just do it generically
 entity_get_canonical_tile_id :: (entity: Entity) -> s32 {
     entity_kind := entity_get_kind_from_type(entity.type);
     if #complete entity_kind == {
@@ -5888,7 +6031,7 @@ entity_get_canonical_tile_id :: (entity: Entity) -> s32 {
         case .SpiderQueen; #through;
         case .Outpost;
             return get_tile_id_by_pos(entity.pos);
-
+        
         case .Dwarf;
             dwarf: Dwarf = cast(*Dwarf) *entity;
             if dwarf.state == .MOVING {
@@ -5896,11 +6039,19 @@ entity_get_canonical_tile_id :: (entity: Entity) -> s32 {
             } else {
                 return get_tile_id_by_pos(entity.pos);
             }
-            
+        
         case .Goblin;
             goblin: Goblin = cast(*Goblin) *entity;
             if goblin.state == .MOVING {
                 return goblin.tile_ids_on_path[0];
+            } else {
+                return get_tile_id_by_pos(entity.pos);
+            }
+
+        case .Spider;
+            spider: Spider = cast(*Spider) *entity;
+            if spider.state == .MOVING {
+                return spider.tile_ids_on_path[0];
             } else {
                 return get_tile_id_by_pos(entity.pos);
             }
@@ -5944,6 +6095,7 @@ entity_get_tile_ids :: (entity: Entity) -> [..] s32 {
             array_add(*entity_tile_ids, canonical_tile_id + cast(s32) (2 * context.world_cols) + 2);
             array_add(*entity_tile_ids, canonical_tile_id + cast(s32) (2 * context.world_cols) + 3);
             
+        case .Spider; #through;
         case .Dwarf; #through;
         case .Goblin;
             array_add(*entity_tile_ids, canonical_tile_id);
@@ -5969,6 +6121,7 @@ entity_get_rect :: (entity: Entity) -> Rectangle {
             entity_rect.width  = TILEMAP_SPIDER_QUEEN_WORLD_WIDTH;
             entity_rect.height = TILEMAP_SPIDER_QUEEN_WORLD_HEIGHT;
             
+        case .Spider; #through;
         case .Dwarf; #through;
         case .Goblin;
             entity_rect.width  = TILEMAP_GENERAL_WORLD_WIDTH;
@@ -5993,9 +6146,9 @@ did_dwarf_do_action_this_animation_frame :: (dwarf: Dwarf) -> bool {
                     if it_index == xx DwarfAnimationMiner.MINE_UP   then action_frame = DWARF_MINER_ANIMATION_MINE_UP_FRAME_ACTION;
                     if it_index == xx DwarfAnimationMiner.MINE_SIDE then action_frame = DWARF_MINER_ANIMATION_MINE_SIDE_FRAME_ACTION;
                 case .WARRIOR;
-                    if it_index == xx DwarfAnimationWarrior.CHOP_DOWN then action_frame = DWARF_WARRIOR_ANIMATION_CHOP_DOWN_FRAME_ACTION;
-                    if it_index == xx DwarfAnimationWarrior.CHOP_UP   then action_frame = DWARF_WARRIOR_ANIMATION_CHOP_UP_FRAME_ACTION;
-                    if it_index == xx DwarfAnimationWarrior.CHOP_SIDE then action_frame = DWARF_WARRIOR_ANIMATION_CHOP_SIDE_FRAME_ACTION;
+                    if it_index == xx DwarfAnimationWarrior.ATTACK_DOWN then action_frame = DWARF_WARRIOR_ANIMATION_ATTACK_DOWN_FRAME_ACTION;
+                    if it_index == xx DwarfAnimationWarrior.ATTACK_UP   then action_frame = DWARF_WARRIOR_ANIMATION_ATTACK_UP_FRAME_ACTION;
+                    if it_index == xx DwarfAnimationWarrior.ATTACK_SIDE then action_frame = DWARF_WARRIOR_ANIMATION_ATTACK_SIDE_FRAME_ACTION;
             }
         }
     }
@@ -7177,10 +7330,10 @@ dwarf_transition_state :: (dwarf: *Dwarf, new_state: DwarfState) {
                     if dwarf.direction == .EAST  then entity_set_active_animation(dwarf, xx DwarfAnimationMiner.MINE_SIDE);
                     if dwarf.direction == .WEST  then entity_set_active_animation(dwarf, xx DwarfAnimationMiner.MINE_SIDE);
                 case .WARRIOR;
-                    if dwarf.direction == .NORTH then entity_set_active_animation(dwarf, xx DwarfAnimationWarrior.CHOP_UP);
-                    if dwarf.direction == .SOUTH then entity_set_active_animation(dwarf, xx DwarfAnimationWarrior.CHOP_DOWN);
-                    if dwarf.direction == .EAST  then entity_set_active_animation(dwarf, xx DwarfAnimationWarrior.CHOP_SIDE);
-                    if dwarf.direction == .WEST  then entity_set_active_animation(dwarf, xx DwarfAnimationWarrior.CHOP_SIDE);
+                    if dwarf.direction == .NORTH then entity_set_active_animation(dwarf, xx DwarfAnimationWarrior.ATTACK_UP);
+                    if dwarf.direction == .SOUTH then entity_set_active_animation(dwarf, xx DwarfAnimationWarrior.ATTACK_DOWN);
+                    if dwarf.direction == .EAST  then entity_set_active_animation(dwarf, xx DwarfAnimationWarrior.ATTACK_SIDE);
+                    if dwarf.direction == .WEST  then entity_set_active_animation(dwarf, xx DwarfAnimationWarrior.ATTACK_SIDE);
             }
 
         case .DECIDING;
@@ -7199,10 +7352,10 @@ dwarf_transition_state :: (dwarf: *Dwarf, new_state: DwarfState) {
                     if dwarf.direction == .EAST  then entity_set_active_animation(dwarf, xx DwarfAnimationMiner.MINE_SIDE);
                     if dwarf.direction == .WEST  then entity_set_active_animation(dwarf, xx DwarfAnimationMiner.MINE_SIDE);
                 case .WARRIOR;
-                    if dwarf.direction == .NORTH then entity_set_active_animation(dwarf, xx DwarfAnimationWarrior.CHOP_UP);
-                    if dwarf.direction == .SOUTH then entity_set_active_animation(dwarf, xx DwarfAnimationWarrior.CHOP_DOWN);
-                    if dwarf.direction == .EAST  then entity_set_active_animation(dwarf, xx DwarfAnimationWarrior.CHOP_SIDE);
-                    if dwarf.direction == .WEST  then entity_set_active_animation(dwarf, xx DwarfAnimationWarrior.CHOP_SIDE);
+                    if dwarf.direction == .NORTH then entity_set_active_animation(dwarf, xx DwarfAnimationWarrior.ATTACK_UP);
+                    if dwarf.direction == .SOUTH then entity_set_active_animation(dwarf, xx DwarfAnimationWarrior.ATTACK_DOWN);
+                    if dwarf.direction == .EAST  then entity_set_active_animation(dwarf, xx DwarfAnimationWarrior.ATTACK_SIDE);
+                    if dwarf.direction == .WEST  then entity_set_active_animation(dwarf, xx DwarfAnimationWarrior.ATTACK_SIDE);
             }
 
         case .MOVING;
@@ -7230,7 +7383,7 @@ goblin_transition_state :: (goblin: *Goblin, new_state: GoblinState) {
         case .IDLE;      entity_set_active_animation(goblin, xx GoblinAnimation.IDLE);
         case .DECIDING;        
         case .MOVING;    entity_set_active_animation(goblin, xx GoblinAnimation.WALK);
-        case .ATTACKING; entity_set_active_animation(goblin, xx GoblinAnimation.CHOP);
+        case .ATTACKING; entity_set_active_animation(goblin, xx GoblinAnimation.ATTACK);
     }
 }
 
@@ -7275,9 +7428,34 @@ spider_queen_transition_state :: (spider_queen: *SpiderQueen, new_state: SpiderQ
     if #complete new_state == {
         case .REVEALING;
         case .IDLE;      entity_set_active_animation(spider_queen, xx SpiderQueenAnimation.IDLE);
-        case .ATTACKING; spider_queen_set_attack_animation_based_on_direction(spider_queen);
+        case .ATTACKING; entity_set_attack_animation_based_on_direction(spider_queen);
         case .SUMMONING;
         case .WEBBING;
+    }
+}
+
+spider_transition_state :: (spider: *Spider, new_state: SpiderState) {
+    if spider.state == new_state {
+        print("WARN: Spider tried to transition to state %, but was already in that state\n", spider.state);
+        return;
+    }
+
+    // What to do when exiting these states
+    if #complete spider.state == {
+        case .IDLE;
+        case .DECIDING;
+        case .MOVING;
+        case .ATTACKING;
+    }
+
+    spider.state = new_state;
+
+    // What to do when entering these states
+    if #complete new_state == {
+        case .IDLE;      entity_set_active_animation(spider, xx SpiderAnimation.IDLE);
+        case .DECIDING;
+        case .MOVING;
+        case .ATTACKING; entity_set_attack_animation_based_on_direction(spider);
     }
 }
 
@@ -8671,16 +8849,16 @@ create_dwarf :: (pos: Vector2, dwarf_type: DwarfType, gold_cost: int = 0) -> Dwa
     dwarf_warrior_animated_sprite_walk.frame_count = DWARF_WARRIOR_ANIMATION_WALK_FRAME_COUNT;
 
     dwarf_warrior_animated_sprite_chop_down := dwarf_animated_sprite_base;
-    dwarf_warrior_animated_sprite_chop_down.first_frame = DWARF_WARRIOR_ANIMATION_CHOP_DOWN_START_FRAME;
-    dwarf_warrior_animated_sprite_chop_down.frame_count = DWARF_WARRIOR_ANIMATION_CHOP_DOWN_FRAME_COUNT;
+    dwarf_warrior_animated_sprite_chop_down.first_frame = DWARF_WARRIOR_ANIMATION_ATTACK_DOWN_START_FRAME;
+    dwarf_warrior_animated_sprite_chop_down.frame_count = DWARF_WARRIOR_ANIMATION_ATTACK_DOWN_FRAME_COUNT;
 
     dwarf_warrior_animated_sprite_chop_side := dwarf_animated_sprite_base;
-    dwarf_warrior_animated_sprite_chop_side.first_frame = DWARF_WARRIOR_ANIMATION_CHOP_SIDE_START_FRAME;
-    dwarf_warrior_animated_sprite_chop_side.frame_count = DWARF_WARRIOR_ANIMATION_CHOP_SIDE_FRAME_COUNT;
+    dwarf_warrior_animated_sprite_chop_side.first_frame = DWARF_WARRIOR_ANIMATION_ATTACK_SIDE_START_FRAME;
+    dwarf_warrior_animated_sprite_chop_side.frame_count = DWARF_WARRIOR_ANIMATION_ATTACK_SIDE_FRAME_COUNT;
 
     dwarf_warrior_animated_sprite_chop_up := dwarf_animated_sprite_base;
-    dwarf_warrior_animated_sprite_chop_up.first_frame = DWARF_WARRIOR_ANIMATION_CHOP_UP_START_FRAME;
-    dwarf_warrior_animated_sprite_chop_up.frame_count = DWARF_WARRIOR_ANIMATION_CHOP_UP_FRAME_COUNT;
+    dwarf_warrior_animated_sprite_chop_up.first_frame = DWARF_WARRIOR_ANIMATION_ATTACK_UP_START_FRAME;
+    dwarf_warrior_animated_sprite_chop_up.frame_count = DWARF_WARRIOR_ANIMATION_ATTACK_UP_FRAME_COUNT;
 
     dwarf_warrior_animated_sprite_die := dwarf_animated_sprite_base;
     dwarf_warrior_animated_sprite_die.first_frame = DWARF_WARRIOR_ANIMATION_DIE_START_FRAME;
@@ -10973,9 +11151,11 @@ set_tile_ids_to_entity :: (T: Type) #expand
     else #if T == Outpost     `tile_ids_to_entity = tile_ids_to_outposts;
     else #if T == Shaman      `tile_ids_to_entity = tile_ids_to_shamans;
     else #if T == SpiderQueen `tile_ids_to_entity = tile_ids_to_spider_queens;
+    else #if T == Spider      `tile_ids_to_entity = tile_ids_to_spiders;
     else assert(false); // TODO: what if we didn't need this somehow
 }
 
+// TODO: I kinda don't like this
 set_entity_id_to_index :: ($T: Type) #expand
 #modify { return uses_entity_with_as(cast(*Type_Info) T, Entity); }
 {
@@ -10985,9 +11165,11 @@ set_entity_id_to_index :: ($T: Type) #expand
     else #if T == Outpost     `entity_id_to_index = outpost_id_to_index;
     else #if T == Shaman      `entity_id_to_index = shaman_id_to_index;
     else #if T == SpiderQueen `entity_id_to_index = spider_queen_id_to_index;
+    else #if T == Spider      `entity_id_to_index = spider_id_to_index;
     else assert(false); // TODO: what if we didn't need this somehow
 }
 
+// TODO: would be cool to autogenerate these
 entity_get_kind_from_type :: (entity_type: Type) -> EntityKind {
     if entity_type == {
         case Outpost;     return .Outpost;
@@ -10995,6 +11177,7 @@ entity_get_kind_from_type :: (entity_type: Type) -> EntityKind {
         case Goblin;      return .Goblin;
         case Shaman;      return .Shaman;
         case SpiderQueen; return .SpiderQueen;
+        case Spider; return .Spider;
         case;
             assert_soft(false, "Missed entity type, probably");
             return .Dwarf;
@@ -11002,6 +11185,7 @@ entity_get_kind_from_type :: (entity_type: Type) -> EntityKind {
 }
 
 // TODO: infer return type or bake it or whatever
+// TODO: would be cool to autogenerate these
 entity_get_by_id :: (entity_kind: EntityKind, id: s32) -> (found: bool, entity: *Entity)
 {
     entity_id_to_index : Table(s32, s64);
@@ -11011,6 +11195,7 @@ entity_get_by_id :: (entity_kind: EntityKind, id: s32) -> (found: bool, entity: 
         case .Goblin;      entity_id_to_index = goblin_id_to_index;
         case .Shaman;      entity_id_to_index = shaman_id_to_index;
         case .SpiderQueen; entity_id_to_index = spider_queen_id_to_index;
+        case .Spider;      entity_id_to_index = spider_id_to_index;
     }
 
     found, index := table_find(*entity_id_to_index, id);
@@ -11030,5 +11215,6 @@ entity_get_by_index :: (entity_kind: EntityKind, index: s64) -> *Entity
         case .Goblin;      return *(goblins[index]);
         case .Shaman;      return *(shamans[index]);
         case .SpiderQueen; return *(spider_queens[index]);
+        case .Spider; return *(spiders[index]);
     }
 }
