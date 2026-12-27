@@ -1206,7 +1206,7 @@ dwarf_tile_ids_to_target_set :: (dwarf: *Dwarf, tile_ids_to_target: [] s32) -> b
 
     // Check if the dwarf is even able to move to this new tile. If they can't, they're gonna
     // have to wait.
-    can_move_to_proposed_tile := is_tile_id_walkable_for_entity(tile_ids_to_target[0], dwarf.id);
+    can_move_to_proposed_tile := is_tile_id_walkable_or_mineable_for_entity(tile_ids_to_target[0], dwarf.id);
     if !can_move_to_proposed_tile {
         dwarf_transition_state(dwarf, .DECIDING);
         return false;
@@ -1222,7 +1222,7 @@ dwarf_tile_ids_to_target_set :: (dwarf: *Dwarf, tile_ids_to_target: [] s32) -> b
 dwarf_tile_set :: (dwarf: *Dwarf, tile_id: s32) -> able_to_move_there: bool {
     // Check if the dwarf is even able to move to this new tile. If they can't, they're gonna
     // have to wait.
-    can_move_to_proposed_tile := is_tile_id_walkable_for_entity(tile_id, dwarf.id);
+    can_move_to_proposed_tile := is_tile_id_walkable_or_mineable_for_entity(tile_id, dwarf.id);
     if !can_move_to_proposed_tile {
         dwarf_transition_state(dwarf, .DECIDING);
         return false;
