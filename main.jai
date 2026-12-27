@@ -165,28 +165,24 @@ SPIDER_QUEEN_HIT_CHANCE :: 0.80; // TODO: will have to be based on level
 SPIDER_QUEEN_SPAWN_ENABLED :: true;
 SPIDER_QUEEN_STARTING_HP :: 3000;
 
-SPIDER_ANIMATION_REVEAL_START_FRAME            :: 33;
-SPIDER_ANIMATION_REVEAL_FRAME_COUNT            :: 9;
-SPIDER_ANIMATION_REVEAL_FRAME_DURATION_MS      :: 100;
 SPIDER_ANIMATION_IDLE_START_FRAME              :: 1;
 SPIDER_ANIMATION_IDLE_FRAME_COUNT              :: 8;
 SPIDER_ANIMATION_IDLE_FRAME_DURATION_MS        :: 100;
-SPIDER_ANIMATION_ATTACK_UP_START_FRAME         :: 9;
-SPIDER_ANIMATION_ATTACK_UP_FRAME_COUNT         :: 8;
+SPIDER_ANIMATION_WALK_START_FRAME              :: 9;
+SPIDER_ANIMATION_WALK_FRAME_COUNT              :: 4;
+SPIDER_ANIMATION_WALK_FRAME_DURATION_MS        :: 100;
+SPIDER_ANIMATION_ATTACK_UP_START_FRAME         :: 13;
+SPIDER_ANIMATION_ATTACK_UP_FRAME_COUNT         :: 4;
 SPIDER_ANIMATION_ATTACK_UP_FRAME_DURATION_MS   :: 100;
-SPIDER_ANIMATION_ATTACK_UP_FRAME_ACTION        :: 13;
-SPIDER_ANIMATION_ATTACK_SIDE_START_FRAME       :: 25;
-SPIDER_ANIMATION_ATTACK_SIDE_FRAME_COUNT       :: 8;
-SPIDER_ANIMATION_ATTACK_SIDE_FRAME_DURATION_MS :: 100;
-SPIDER_ANIMATION_ATTACK_SIDE_FRAME_ACTION      :: 28;
+SPIDER_ANIMATION_ATTACK_UP_FRAME_ACTION        :: 16;
 SPIDER_ANIMATION_ATTACK_DOWN_START_FRAME       :: 17;
-SPIDER_ANIMATION_ATTACK_DOWN_FRAME_COUNT       :: 8;
+SPIDER_ANIMATION_ATTACK_DOWN_FRAME_COUNT       :: 4;
 SPIDER_ANIMATION_ATTACK_DOWN_FRAME_DURATION_MS :: 100;
-SPIDER_ANIMATION_ATTACK_DOWN_FRAME_ACTION      :: 21;
-SPIDER_ANIMATION_SUMMON_START_FRAME            :: 42;
-SPIDER_ANIMATION_SUMMON_FRAME_COUNT            :: 8;
-SPIDER_ANIMATION_SUMMON_FRAME_DURATION_MS      :: 50;
-SPIDER_ANIMATION_SUMMON_FRAME_ACTION           :: 46;
+SPIDER_ANIMATION_ATTACK_DOWN_FRAME_ACTION      :: 20;
+SPIDER_ANIMATION_ATTACK_SIDE_START_FRAME       :: 21;
+SPIDER_ANIMATION_ATTACK_SIDE_FRAME_COUNT       :: 4;
+SPIDER_ANIMATION_ATTACK_SIDE_FRAME_DURATION_MS :: 100;
+SPIDER_ANIMATION_ATTACK_SIDE_FRAME_ACTION      :: 24;
 
 SPIDER_ATTACK_COOLDOWN_MS :: 2000;
 SPIDER_ATTACK_DAMAGE_PER_SWING :: 25;
@@ -592,6 +588,16 @@ TILEMAP_SPIDER_QUEEN_WORLD_HEIGHT :: TILEMAP_GENERAL_WORLD_HEIGHT * 3;
 TILEMAP_SPIDER_QUEEN_WORLD_WIDTH_SCALED  :: TILEMAP_GENERAL_WORLD_WIDTH  * SPIDER_QUEEN_SCALE_X;
 TILEMAP_SPIDER_QUEEN_WORLD_HEIGHT_SCALED :: TILEMAP_GENERAL_WORLD_HEIGHT * SPIDER_QUEEN_SCALE_Y;
 
+TILEMAP_SPIDER_TILE_WIDTH     :: 32;
+TILEMAP_SPIDER_TILE_HEIGHT    :: 32;
+TILEMAP_SPIDER_TILE_PADDING_X :: 0;
+TILEMAP_SPIDER_TILE_PADDING_Y :: 0;
+SPIDER_SCALE_FACTOR         :: 3;
+SPIDER_SCALE_X              :: TILEMAP_SPIDER_TILE_WIDTH  / TILEMAP_GENERAL_TILE_WIDTH;
+SPIDER_SCALE_Y              :: TILEMAP_SPIDER_TILE_HEIGHT / TILEMAP_GENERAL_TILE_HEIGHT;
+TILEMAP_SPIDER_WORLD_WIDTH_SCALED  :: TILEMAP_GENERAL_WORLD_WIDTH * SPIDER_SCALE_X;
+TILEMAP_SPIDER_WORLD_HEIGHT_SCALED :: TILEMAP_GENERAL_WORLD_WIDTH * SPIDER_SCALE_Y;
+
 PARTICLE_TEXT_SIZE :: 20;
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -608,6 +614,7 @@ dwarf_warrior_texture   : Texture;
 goblin_texture          : Texture;
 shaman_texture          : Texture;
 spider_queen_texture    : Texture;
+spider_texture          : Texture;
 
 init_textures :: () {
     // TODO: have just one big happy atlas, maybe?
@@ -621,6 +628,7 @@ init_textures :: () {
     goblin_texture          = LoadTexture("data/goblin.png");
     shaman_texture          = LoadTexture("data/shaman.png");
     spider_queen_texture    = LoadTexture("data/spider-queen.png");
+    spider_texture          = LoadTexture("data/spider.png");
 
     world_render_texture    = LoadRenderTexture(GetScreenWidth(), GetScreenHeight());
     lightmap_render_texture = LoadRenderTexture(GetScreenWidth(), GetScreenHeight());
@@ -1143,9 +1151,9 @@ spider_queens : [..] SpiderQueen;
 spider_queen_id_to_index : Table(s32, s64);
 spider_queens_to_draw_this_frame : [..] SpiderQueen;
 
-spiders : [..] SpiderQueen;
+spiders : [..] Spider;
 spider_id_to_index : Table(s32, s64);
-spiders_to_draw_this_frame : [..] SpiderQueen;
+spiders_to_draw_this_frame : [..] Spider;
 
 particles : [..] Particle;
 particle_id_to_index : Table(s32, s64);
@@ -2931,7 +2939,7 @@ update_and_draw_frame_round :: () {
                                         if goblin_found then entity = cast(*Entity) *(goblins[goblin_index]);
                                         else if shaman_found then entity = cast(*Entity) *(shamans[shaman_index]);
                                         else if spider_queen_found then entity = cast(*Entity) *(spider_queens[spider_queen_index]);
-                                        else if spider_found then entity = cast(*Entity) *(spiderss[spider_index]);
+                                        else if spider_found then entity = cast(*Entity) *(spiders[spider_index]);
                                         else assert_soft(false, "Dwarf % thought it detected an enemy, but actually didn't?", dwarf.id);
 
                                         entity_canonical_tile_id := entity_get_canonical_tile_id(entity);
@@ -3686,7 +3694,7 @@ update_and_draw_frame_round :: () {
                                 if sprite_animation_get_current_frame(anim) == SPIDER_QUEEN_ANIMATION_SUMMON_FRAME_ACTION && !spider_queen.did_anim_action {
                                     spider_queen.did_anim_action = true;
                                     tile_pos_to_spawn_plague_on := get_tile_pos_by_id(spider_queen.tile_id_to_spawn_plague_on);
-                                    create_goblin(tile_pos_to_spawn_plague_on);
+                                    create_spider(tile_pos_to_spawn_plague_on);
                                 }
                                 
                                 if animation_will_play_last_frame_this_frame {
@@ -3719,7 +3727,7 @@ update_and_draw_frame_round :: () {
 
                 update_spiders :: () {
                     for *spider: spiders {
-                        spider_tile_id := get_tile_id_by_pos(spider_queen.pos);
+                        spider_tile_id := get_tile_id_by_pos(spider.pos);
 
                         if #complete spider.state == {
                             case .IDLE;
@@ -4681,7 +4689,7 @@ update_and_draw_frame_round :: () {
 
                             );
                         }
-                        assert(found, "Spider % had no animation active\n", spider_queen.id);
+                        assert(found, "Spider % had no animation active\n", spider.id);
                     }
                 }
                 draw_spiders();
@@ -5848,7 +5856,7 @@ get_entities_on_tile :: (tile_id: s32, only_unwalkable_entities: bool) -> [..] *
     tile_has_spider_queen_on_it, spider_queen := table_find(*tile_ids_to_spider_queens, tile_id);
     if tile_has_spider_queen_on_it then array_add(*entities_on_tile, spider_queen);
 
-    tile_has_spider_on_it, spider := table_find(*tile_ids_to_spider, tile_id);
+    tile_has_spider_on_it, spider := table_find(*tile_ids_to_spiders, tile_id);
     if tile_has_spider_on_it then array_add(*entities_on_tile, spider);
 
     return entities_on_tile;
@@ -9209,7 +9217,66 @@ create_spider_queen :: (pos: Vector2) -> SpiderQueen {
 }
 
 create_spider :: (pos: Vector2) -> Spider {
-    // YOU WERE JUST CREATING SPIDERS
+    spider_id := increment_then_read(*entity_id_counter);
+
+    spider_animated_sprite_base := AnimatedSprite.{
+        texture           = spider_texture,
+        active            = false,
+        first_frame       = 1,
+        color             = WHITE,
+        rotation          = 0.0,
+        frame_count       = 8,
+        frame_duration_ms = 100,
+        timer_ms          = 0,
+        loops             = true,
+    };
+
+    spider_animated_sprite_idle := spider_animated_sprite_base;
+    spider_animated_sprite_idle.first_frame = SPIDER_ANIMATION_IDLE_START_FRAME;
+    spider_animated_sprite_idle.frame_count = SPIDER_ANIMATION_IDLE_FRAME_COUNT;
+    spider_animated_sprite_idle.active = true;
+
+    spider_animated_sprite_walk := spider_animated_sprite_base;
+    spider_animated_sprite_walk.first_frame = SPIDER_ANIMATION_WALK_START_FRAME;
+    spider_animated_sprite_walk.frame_count = SPIDER_ANIMATION_WALK_FRAME_COUNT;
+
+    spider_animated_sprite_attack_up := spider_animated_sprite_base;
+    spider_animated_sprite_attack_up.first_frame = SPIDER_ANIMATION_ATTACK_UP_START_FRAME;
+    spider_animated_sprite_attack_up.frame_count = SPIDER_ANIMATION_ATTACK_UP_FRAME_COUNT;
+
+    spider_animated_sprite_attack_down := spider_animated_sprite_base;
+    spider_animated_sprite_attack_down.first_frame = SPIDER_ANIMATION_ATTACK_DOWN_START_FRAME;
+    spider_animated_sprite_attack_down.frame_count = SPIDER_ANIMATION_ATTACK_DOWN_FRAME_COUNT;
+
+    spider_animated_sprite_attack_side := spider_animated_sprite_base;
+    spider_animated_sprite_attack_side.first_frame = SPIDER_ANIMATION_ATTACK_SIDE_START_FRAME;
+    spider_animated_sprite_attack_side.frame_count = SPIDER_ANIMATION_ATTACK_SIDE_FRAME_COUNT;
+
+    animations : [..] AnimatedSprite;
+    
+    array_add(*animations, spider_animated_sprite_idle);
+    array_add(*animations, spider_animated_sprite_walk);
+    array_add(*animations, spider_animated_sprite_attack_up);
+    array_add(*animations, spider_animated_sprite_attack_down);
+    array_add(*animations, spider_animated_sprite_attack_side);
+
+    spider := Spider.{
+        id        = spider_id,
+        pos       = pos,
+        hp        = SPIDER_STARTING_HP,
+        state     = .DECIDING,
+        direction = .NORTH,
+        // tile_ids_on_path intentionally not set
+        animations = animations,
+        attack_cooldown_ms = SPIDER_ATTACK_COOLDOWN_MS,
+    };
+
+    tile_id := get_tile_id_by_pos(pos);
+
+    table_set(*spider_id_to_index, spider_id, spiders.count);
+    array_add(*spiders, spider);
+
+    return spider;
 }
 
 create_outpost :: (pos: Vector2, is_home_base: bool) -> Outpost {
@@ -9405,6 +9472,26 @@ kill_spider_queen_by_id :: (spider_queen_id: s32) {
     found, spider_queen_index := table_find(*spider_queen_id_to_index, spider_queen_id);
     assert(found);
     kill_spider_queen_by_index(spider_queen_index);
+}
+
+// TODO: refactor to entity probably
+kill_spider_by_index :: (spider_index: s64) {
+    spider_being_swapped_id := spiders[spiders.count - 1].id;
+    spider_being_killed_id  := spiders[spider_index].id;
+    spider_being_killed_pos := spiders[spider_index].pos;
+
+    if spider_being_swapped_id != spider_being_killed_id {
+        table_set(*spider_id_to_index, spider_being_swapped_id, spider_index);
+    }
+    table_remove(*spider_id_to_index, spider_being_killed_id);
+
+    array_unordered_remove_by_index(*spiders, spider_index);
+}
+
+kill_spider_by_id :: (spider_id: s32) {
+    found, spider_index := table_find(*spider_id_to_index, spider_id);
+    assert(found);
+    kill_spider_by_index(spider_index);
 }
 
 // TODO: refactor to entity probably
@@ -10406,6 +10493,7 @@ set_cave_as_mined :: (tile_id: s32, cave_type: CaveType, grant_points: bool, gra
         case .EMPTY;
         case .SHAMAN;
         case .SPIDER_QUEEN;
+        // TODO: spider cave?
             
         case .WATER;
             set_tile_as_water_still(tile_id);
@@ -10825,6 +10913,7 @@ derive_things_to_draw :: () {
     array_reset(*goblins_to_draw_this_frame);
     array_reset(*shamans_to_draw_this_frame);
     array_reset(*spider_queens_to_draw_this_frame);
+    array_reset(*spiders_to_draw_this_frame);
     array_reset(*paths_to_draw_this_frame);
     array_reset(*particles_to_draw_this_frame);
 
@@ -10915,7 +11004,7 @@ derive_things_to_draw :: () {
     }
     derive_shamans_to_draw_this_frame();
 
-    // Derive viewable shamans
+    // Derive viewable spider queens
     derive_spider_queens_to_draw_this_frame :: () {
         for spider_queen: spider_queens {
             pos := spider_queen.pos;
@@ -10930,6 +11019,22 @@ derive_things_to_draw :: () {
         }
     }
     derive_spider_queens_to_draw_this_frame();
+
+    // Derive viewable spiders
+    derive_spiders_to_draw_this_frame :: () {
+        for spider: spiders {
+            pos := spider.pos;
+
+            if pos.x + TILEMAP_GENERAL_WORLD_WIDTH < context.window_start.x continue;
+            if pos.x - TILEMAP_GENERAL_WORLD_WIDTH > context.window_end.x continue;
+            
+            if pos.y - TILEMAP_GENERAL_WORLD_HEIGHT > context.window_end.y continue;
+            if pos.y + TILEMAP_GENERAL_WORLD_HEIGHT < context.window_start.y continue;
+
+            array_add(*spiders_to_draw_this_frame, spider);
+        }
+    }
+    derive_spiders_to_draw_this_frame();
 
     // Derive viewable paths
     derive_paths_to_draw_this_frame :: () {
