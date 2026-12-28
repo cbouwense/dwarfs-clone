@@ -17,7 +17,6 @@ Math :: #import "Math";
 #load "raylib-utils.jai";
 #load "controls.jai";
 #load "sprites.jai";
-#load "entity.jai";
 
 window_width  := 1600;
 window_height := 800;
@@ -2590,448 +2589,448 @@ update_and_draw_frame_round :: () {
                         dwarf_tile    := get_tile_by_id(dwarf_tile_id);
 
                         // Kill dwarf if touching liquid
-                        if is_tile_liquid(dwarf_tile) {
-                            array_add(*dwarf_ids_to_kill_this_frame, dwarf.id);
-                            is_dwarf_done_updating = true;
-                        }
-
-                        if dwarf.spawn_grace_period_ms > 0 then dwarf.spawn_grace_period_ms -= xx (context.dt_seconds * 1000);
+                        // if is_tile_liquid(dwarf_tile) {
+                        //     array_add(*dwarf_ids_to_kill_this_frame, dwarf.id);
+                        //     is_dwarf_done_updating = true;
+                        // }
+                        // NOTE: It's possible that we need to add the dwarf to the ids to kill this frame, not just
+                        // kill them outright like entity_kill_if_touching liquid does. If shit is weird, check this
+                        // out.
+                        if entity_kill_if_touching_liquid(dwarf_index, dwarf_tile, Dwarf) continue;
 
                         entity_direction_update(dwarf);
 
-                        if !is_dwarf_done_updating {
-                            if #complete dwarf.state == {
-                                // You've just landed on a tile, now figure out what to do next
-                                case .DECIDING;
-                                    is_dwarf_done_deciding := false;
+                        if dwarf.spawn_grace_period_ms > 0 then dwarf.spawn_grace_period_ms -= xx (context.dt_seconds * 1000);
 
-                                    // By default, we're going to expect that this dwarf decides what to do this frame
-                                    // (i.e. moves out of the deciding state). However, there are some cases where a dwarf
-                                    // can remain in the deciding state - like if he is somehow completely unable to move.
-                                    dwarf_can_remain_undecided := false;
+                        if #complete dwarf.state == {
+                            // You've just landed on a tile, now figure out what to do next
+                            case .DECIDING;
+                                is_dwarf_done_deciding := false;
 
-                                    // If you've touched treasure, pick it up
-                                    if dwarf.dwarf_type == .MINER && is_tile_treasure(dwarf_tile_id) {
-                                        // Credit the gold.
-                                        context.game_state.gold += GOLD_FROM_TREASURE;
-                                        particle_create_gold_cost(dwarf_center, GOLD_FROM_TREASURE, true);
+                                // By default, we're going to expect that this dwarf decides what to do this frame
+                                // (i.e. moves out of the deciding state). However, there are some cases where a dwarf
+                                // can remain in the deciding state - like if he is somehow completely unable to move.
+                                dwarf_can_remain_undecided := false;
 
-                                        // Remove the treasure
-                                        tile := get_tile_by_id(dwarf_tile_id);
-                                        assert(tile != null);
-                                        unset_tile_property(tile, .HAS_TREASURE);
+                                // If you've touched treasure, pick it up
+                                if dwarf.dwarf_type == .MINER && is_tile_treasure(dwarf_tile_id) {
+                                    // Credit the gold.
+                                    context.game_state.gold += GOLD_FROM_TREASURE;
+                                    particle_create_gold_cost(dwarf_center, GOLD_FROM_TREASURE, true);
 
-                                        // Look for more treasure
-                                        found, _, tile_ids_to_new_treasure := detect_tile_within_radius(dwarf_tile_id, 10, is_tile_treasure, true, dwarf.id);
-                                        if found {
-                                            entity_set_direction_to_face_next_target(dwarf);
-                                            dwarf_tile_ids_to_target_set(dwarf, tile_ids_to_new_treasure);
+                                    // Remove the treasure
+                                    tile := get_tile_by_id(dwarf_tile_id);
+                                    assert(tile != null);
+                                    unset_tile_property(tile, .HAS_TREASURE);
+
+                                    // Look for more treasure
+                                    found, _, tile_ids_to_new_treasure := detect_tile_within_radius(dwarf_tile_id, 10, is_tile_treasure, true, dwarf.id);
+                                    if found {
+                                        entity_set_direction_to_face_next_target(dwarf);
+                                        dwarf_tile_ids_to_target_set(dwarf, tile_ids_to_new_treasure);
+
+                                        dwarf_transition_state(dwarf, .DECIDING);
+                                    }
+                                }
+
+                                // If you've landed on dynamite, blow yourself up
+                                if is_tile_dynamite(dwarf_tile_id) {
+                                    // Mark this dwarf for death
+                                    array_add(*dwarf_ids_to_kill_this_frame, dwarf.id);
+
+                                    // Mark the dynamite as to be destroyed
+                                    tile := get_tile_by_id(dwarf_tile_id);
+                                    assert(tile != null);
+                                    unset_tile_property(tile, .HAS_DYNAMITE);
+
+                                    // Create a hole
+                                    set_tile_as_type(dwarf_tile_id, .HOLE, false, false);
+                                    handle_encasement(dwarf_tile_id);
+
+                                    // TODO: animation, I guess?
+
+                                    is_dwarf_done_deciding = true;
+                                    dwarf_can_remain_undecided = true;
+                                }
+
+                                // Regardless of the type of dwarf, if there's an enemy right on your ass, defend yourself unless you're
+                                // under strict orders to stand down.
+                                if !is_dwarf_done_deciding {
+                                    if dwarf.ignore_goblins_for == 0 {
+                                        // TODO: how can I dry this up?
+                                        detected_goblin, goblin, direction_of_goblin := detect_neighbor_cardinal(dwarf_tile_id, Goblin);
+                                        detected_shaman, shaman, direction_of_shaman := detect_neighbor_cardinal(dwarf_tile_id, Shaman);
+                                        detected_spider_queen, spider_queen, direction_of_spider_queen := detect_neighbor_cardinal(dwarf_tile_id, SpiderQueen);
+                                        detected_spider, spider, direction_of_spider := detect_neighbor_cardinal(dwarf_tile_id, Spider);
+                                        detected := detected_goblin || detected_shaman || detected_spider_queen || detected_spider;
+                                        
+                                        if detected {
+                                            if detected_goblin {
+                                                print("detected goblin!\n");
+                                                dwarf.entity_id_attacking = goblin.id;
+                                                dwarf.direction = direction_of_goblin;
+                                            }
+                                            else if detected_shaman {
+                                                dwarf.entity_id_attacking = shaman.id;
+                                                dwarf.direction = direction_of_shaman;
+                                            }
+                                            else if detected_spider_queen {
+                                                dwarf.entity_id_attacking = spider_queen.id;
+                                                dwarf.direction = direction_of_spider_queen;
+                                            }
+                                            else if detected_spider {
+                                                dwarf.entity_id_attacking = spider.id;
+                                                dwarf.direction = direction_of_spider;
+                                            }
+                                            else {
+                                                assert_soft(false, "Dwarf % thought it detected an enemy entity, but actually didn't?", dwarf.id);
+                                            }
+
+                                            particle_create_dwarf_aggro(dwarf.pos, dwarf.id);
+                                            dwarf_transition_state(dwarf, .ATTACKING);
+                                            is_dwarf_done_deciding = true;
+                                        }
+                                    } else {
+                                        dwarf.ignore_goblins_for -= 1;
+                                    }
+                                }
+
+                                // TODO: faster mine speed while on path
+                                //
+                                // Check if the dwarf is on a path arrow. If he is, then his new mission is to follow it.
+                                if !is_dwarf_done_deciding {
+                                    for path: paths {
+                                        if dwarf_tile_id == path.start_tile_id {
+                                            tile_ids_on_path := get_tile_ids_on_path(path);
+                                            assert_soft(tile_ids_on_path.count > 0, "Dwarf % was trying to follow arrow but it went nowhere?\n", dwarf.id);
+
+                                            // Don't include the start tile, because then we softlock.
+                                            tile_ids_on_path.data  += 1;
+                                            tile_ids_on_path.count -= 1;
+
+                                            ok := dwarf_tile_ids_to_target_set(dwarf, tile_ids_on_path);
+                                            if ok {
+                                                dwarf.is_moving_quickly = true;
+                                                is_dwarf_done_deciding = true;
+                                                dwarf_can_remain_undecided = false;
+                                            }
+
+                                            break;
+                                        }
+                                    }
+                                }
+
+                                // Dwarf warrior decisions
+                                if !is_dwarf_done_deciding {
+                                    // PERF: is this too expensive to do every frame?
+                                    //
+                                    // If the dwarf is a warrior, actively seek out enemies
+                                    if dwarf.dwarf_type == .WARRIOR {
+                                        nearby_goblin_status := deal_with_nearby_enemies(dwarf);
+
+                                        if nearby_goblin_status == .NEARBY_ENEMY_NOT_FOUND {
+                                            is_dwarf_on_patrol := dwarf_warrior_patrol(dwarf);
+                                            is_dwarf_done_deciding = is_dwarf_on_patrol;
+                                        }
+                                    }
+                                }
+
+                                if !is_dwarf_done_deciding {
+                                    // If the dwarf has no targets, give him a new one
+                                    if dwarf.tile_ids_on_path.count == 0 {
+                                        dwarf.is_moving_quickly = false;
+
+                                        result := try_to_set_dwarf_random_new_target(dwarf, false);
+
+                                        // If there are no directions for this dwarf to go this frame,
+                                        // just do nothing and then check again the next frame.
+                                        if result == .NO_DIRECTION_FOUND {
+                                            dwarf_can_remain_undecided = true;
+                                            is_dwarf_done_deciding     = true;
+                                        }
+                                    }
+                                }
+
+                                if dwarf.tile_ids_on_path.count > 0 {
+                                    tile_id_next_in_dwarfs_path := dwarf.tile_ids_on_path[0];
+
+                                    // Set dwarf to face the direction of the new target
+                                    if is_tile_id_neighbor_of_tile_id_cardinal(tile_id_next_in_dwarfs_path, dwarf_tile_id) {
+                                        dwarf.direction = get_direction_of_cardinal_neighbor(dwarf_tile_id, tile_id_next_in_dwarfs_path);
+                                    }
+
+                                    // If it's walkable, proceed
+                                    if is_tile_id_walkable_for_entity(tile_id_next_in_dwarfs_path, dwarf.id) {
+                                        dwarf_transition_state(dwarf, .MOVING);
+                                    }
+                                    // If it's unmined, then they'll have to mine it
+                                    else if is_tile_mineable(tile_id_next_in_dwarfs_path) {
+                                        dwarf_transition_state(dwarf, .MINING);
+                                        dwarf.tile_id_mining = tile_id_next_in_dwarfs_path;
+
+                                        // Set up the world state to accomodate the fact that the dwarf is about to mine this tile.
+                                        // Plus, do some sanity checks to make sure that everything looks good.
+                                        {
+                                            // Add the tile the dwarf is about to mine to the global table of actively mined tiles and,
+                                            // in doing so, set its health.
+                                            new_health: s32;
+                                            if      is_tile_dirt(tile_id_next_in_dwarfs_path) new_health = xx DIRT_HEALTH;
+                                            else if is_tile_iron(tile_id_next_in_dwarfs_path) new_health = xx IRON_HEALTH;
+                                            else if is_tile_wall(tile_id_next_in_dwarfs_path) new_health = xx WALL_HEALTH;
+                                            else if (
+                                                is_tile_water_still(dwarf.tile_id_mining) ||
+                                                is_tile_water_flowing(dwarf.tile_id_mining) ||
+                                                is_tile_lava_still(dwarf.tile_id_mining) ||
+                                                is_tile_lava_flowing(dwarf.tile_id_mining)
+                                            ) {
+                                                // If you try to mine liquid, you're fucking banned
+                                                array_add(*dwarf_ids_to_kill_this_frame, dwarf.id);
+                                                is_dwarf_done_deciding = true;
+                                            }
+                                            else {
+                                                print_vars(get_tile_by_id(tile_id_next_in_dwarfs_path));
+                                                assert_soft(false, "Dwarf % tryna mine some weird ass shit (tile id %)", dwarf.id, tile_id_next_in_dwarfs_path);
+                                            }
+
+                                            tile := get_tile_by_id(tile_id_next_in_dwarfs_path);
+                                            if tile then tile.health = xx new_health;
+                                        }
+                                    }
+                                    // If it's unwalkable and unmineable, they're going to have to wait. This can happen if they're
+                                    // trying to move to a tile that a dwarf is already occupying.
+                                    else {
+                                        dwarf_can_remain_undecided = true;
+                                        dwarf.is_moving_quickly    = false;
+                                    }
+                                }
+
+                                assert_soft(dwarf.state != .DECIDING || dwarf_can_remain_undecided, "Dwarf % got to end of DECIDING state without making a decision", dwarf.id);
+
+                            case .MOVING;
+                                assert_soft(dwarf.tile_ids_on_path.count > 0, "Dwarf % wanted to move, but has nowhere to go", dwarf.id);
+
+                                target_tile_id  := dwarf.tile_ids_on_path[0];
+                                target_tile_pos := get_tile_pos_by_id(target_tile_id);
+
+                                if dwarf.spawn_grace_period_ms <= 0 && !is_tile_id_walkable_for_entity(target_tile_id, dwarf.id) {
+                                    assert_soft(false, "Dwarf % is trying to move into the invalid tile %\n", dwarf.id, target_tile_id);
+                                }
+
+                                // Calculate the squared distance (use squared distances so we can avoid a sqrtf).
+                                dx := target_tile_pos.x - dwarf.pos.x;
+                                dy := target_tile_pos.y - dwarf.pos.y;
+                                distance_squared := (dx * dx) + (dy * dy);
+
+                                // Calculate the squared step size
+                                speed := ifx dwarf.is_moving_quickly then DWARF_MOVE_SPEED_FAST else DWARF_MOVE_SPEED;
+                                step_size := speed * context.dt_seconds;
+                                step_size_squared := step_size * step_size;
+
+                                dwarf_pretty_much_reached_target := distance_squared <= step_size_squared;
+
+                                if dwarf_pretty_much_reached_target {
+                                    // Teleport dwarf to the target tile to remove any floating point weirdness.
+                                    dwarf.pos = target_tile_pos;
+
+                                    // Remove the target from the tile ids on path
+                                    array_ordered_remove_by_index(*(dwarf.tile_ids_on_path), 0);
+
+                                    // Figure out what to do next
+                                    dwarf_transition_state(dwarf, .DECIDING);
+                                } else {
+                                    move_one_step_towards_its_next_target_cardinal(dwarf, speed);
+                                    // Remain in the .MOVING state, since we didn't reach the target yet
+                                }
+
+                            case .MINING;
+                                assert_soft(dwarf.tile_id_mining > 0, "Dwarf % tryna mine but he got no gotdamn tile to mine!!!!!!!", dwarf.id);
+
+                                tile_to_mine := get_tile_by_id(dwarf.tile_id_mining);
+                                if tile_to_mine == null {
+                                    set_tile_as_type(dwarf.tile_id_mining, .TOUCHED_DIRT, false, false);
+                                    tile_to_mine = get_tile_by_id(dwarf.tile_id_mining);
+                                }
+
+                                // It's possible for the tile the dwarf is mining to suddenly be changed, like into obsidian.
+                                // In this case, the dwarf should abandon the idea of mining its current tile.
+                                if tile_to_mine.health <= 0 || !is_tile_mineable(dwarf.tile_id_mining) {
+                                    array_reset(*(dwarf.tile_ids_on_path));
+                                    dwarf_transition_state(dwarf, .DECIDING);
+                                } else {
+                                    if did_dwarf_do_action_this_animation_frame(dwarf) {
+                                        dwarf.did_anim_action = true;
+
+                                        // create some particles
+                                        direction_to_spawn_particles : Direction;
+                                        if dwarf.tile_id_mining == dwarf_tile_id - context.world_cols {
+                                            direction_to_spawn_particles = .NORTH;
+                                        } else if dwarf.tile_id_mining == dwarf_tile_id + context.world_cols {
+                                            direction_to_spawn_particles = .SOUTH;
+                                        } else if dwarf.tile_id_mining == dwarf_tile_id + 1 {
+                                            direction_to_spawn_particles = .EAST;
+                                        } else if dwarf.tile_id_mining == dwarf_tile_id - 1 {
+                                            direction_to_spawn_particles = .WEST;
+                                        }
+
+                                        particle_create_mine_chip(dwarf_center, 5, direction_to_spawn_particles);
+
+                                        try_to_play_sound(SoundEffectType.DIGGING, false);
+
+                                        // Decrease the tile health by the dwarf mining damage
+                                        new_health := tile_to_mine.health - dwarf_get_dig_damage(dwarf);
+
+                                        if new_health <= 0 {
+                                            just_mined_iron := is_tile_iron(dwarf.tile_id_mining);
+                                            
+                                            should_get_gold_from_mining_tile   := dwarf.dwarf_type == .MINER;
+                                            should_get_points_from_mining_tile := dwarf.dwarf_type == .MINER;
+                                            set_tile_as_type(dwarf.tile_id_mining, .MINED, should_get_points_from_mining_tile, should_get_gold_from_mining_tile);
+
+                                            // If we just cracked into a cave, we'll need to reveal the cave and do anything
+                                            // that cave type needs (e.g. spawn water, lava, monsters, etc.).
+                                            revealed_cave, cave_type := reveal_cave_if_necessary(dwarf.tile_id_mining, true, false);
+
+                                            // Dwarf miners have some follow up tasks they have to do in certain scenarios, like finding
+                                            // the next tile in an iron deposit or finding and picking up all of the treasure in a treasure
+                                            // cave.
+                                            if dwarf.dwarf_type == .MINER {
+                                                if just_mined_iron {
+                                                    found_next_iron_in_deposit, _, tile_ids_to_next_iron_tile :=
+                                                        detect_tile_within_radius(dwarf_tile_id, 3, is_tile_iron, false, dwarf.id);
+                                                    if found_next_iron_in_deposit {
+                                                        dwarf_tile_ids_to_target_set(dwarf, tile_ids_to_next_iron_tile);
+                                                    }
+                                                }
+
+                                                if revealed_cave && cave_type == .TREASURE {
+                                                    found, _, tile_ids_to_next_treasure_tile := detect_tile_within_radius(dwarf.tile_id_mining, 10, is_tile_treasure, true, dwarf.id);
+                                                    if found {
+                                                        // Teleport dwarf to the center of the tile he's standing on before changing his pathing.
+                                                        // Without doing this, the dwarf can end up being misaligned.
+                                                        dwarf.pos = dwarf_tile.pos;
+
+                                                        dwarf_tile_ids_to_target_set(dwarf, tile_ids_to_next_treasure_tile);
+                                                    }
+                                                }
+                                            }
 
                                             dwarf_transition_state(dwarf, .DECIDING);
                                         }
+
+                                        tile_to_mine.health = xx new_health;
                                     }
+                                }
 
-                                    // If you've landed on dynamite, blow yourself up
-                                    if is_tile_dynamite(dwarf_tile_id) {
-                                        // Mark this dwarf for death
-                                        array_add(*dwarf_ids_to_kill_this_frame, dwarf.id);
+                            case .ATTACKING;
+                                // TODO: dry this up
+                                //
+                                // Make sure the entity is still alive, it's possible that other dwarves have killed it this frame.
+                                goblin_found, goblin_index := table_find(*goblin_id_to_index, dwarf.entity_id_attacking);
+                                shaman_found, shaman_index := table_find(*shaman_id_to_index, dwarf.entity_id_attacking);
+                                spider_queen_found, spider_queen_index := table_find(*spider_queen_id_to_index, dwarf.entity_id_attacking);
+                                spider_found, spider_index := table_find(*spider_id_to_index, dwarf.entity_id_attacking);
+                                found := goblin_found || shaman_found || spider_queen_found || spider_found;
 
-                                        // Mark the dynamite as to be destroyed
-                                        tile := get_tile_by_id(dwarf_tile_id);
-                                        assert(tile != null);
-                                        unset_tile_property(tile, .HAS_DYNAMITE);
+                                if found {
+                                    // TODO: extract this
+                                    entity : *Entity;
+                                    if goblin_found then entity = cast(*Entity) *(goblins[goblin_index]);
+                                    else if shaman_found then entity = cast(*Entity) *(shamans[shaman_index]);
+                                    else if spider_queen_found then entity = cast(*Entity) *(spider_queens[spider_queen_index]);
+                                    else if spider_found then entity = cast(*Entity) *(spiders[spider_index]);
+                                    else assert_soft(false, "Dwarf % thought it detected an enemy, but actually didn't?", dwarf.id);
 
-                                        // Create a hole
-                                        set_tile_as_type(dwarf_tile_id, .HOLE, false, false);
-                                        handle_encasement(dwarf_tile_id);
+                                    entity_canonical_tile_id := entity_get_canonical_tile_id(entity);
+                                    entity_tile_ids := entity_get_tile_ids(entity);
 
-                                        // TODO: animation, I guess?
+                                    if is_entity_cardinal_neighbor_of_other_entity(dwarf, entity) {
+                                        assert_soft(dwarf.entity_id_attacking == entity.id, "Dwarf % thinks he's attacking entity % but really found entity %", dwarf.id, dwarf.entity_id_attacking, entity.id);
 
-                                        is_dwarf_done_deciding = true;
-                                        dwarf_can_remain_undecided = true;
-                                    }
-
-                                    // Regardless of the type of dwarf, if there's an enemy right on your ass, defend yourself unless you're
-                                    // under strict orders to stand down.
-                                    if !is_dwarf_done_deciding {
-                                        if dwarf.ignore_goblins_for == 0 {
-                                            // TODO: how can I dry this up?
-                                            detected_goblin, goblin, direction_of_goblin := detect_neighbor_cardinal(dwarf_tile_id, Goblin);
-                                            detected_shaman, shaman, direction_of_shaman := detect_neighbor_cardinal(dwarf_tile_id, Shaman);
-                                            detected_spider_queen, spider_queen, direction_of_spider_queen := detect_neighbor_cardinal(dwarf_tile_id, SpiderQueen);
-                                            detected_spider, spider, direction_of_spider := detect_neighbor_cardinal(dwarf_tile_id, Spider);
-                                            detected := detected_goblin || detected_shaman || detected_spider_queen || detected_spider;
-                                            
-                                            if detected {
-                                                if detected_goblin {
-                                                    print("detected goblin!\n");
-                                                    dwarf.entity_id_attacking = goblin.id;
-                                                    dwarf.direction = direction_of_goblin;
-                                                }
-                                                else if detected_shaman {
-                                                    dwarf.entity_id_attacking = shaman.id;
-                                                    dwarf.direction = direction_of_shaman;
-                                                }
-                                                else if detected_spider_queen {
-                                                    dwarf.entity_id_attacking = spider_queen.id;
-                                                    dwarf.direction = direction_of_spider_queen;
-                                                }
-                                                else if detected_spider {
-                                                    dwarf.entity_id_attacking = spider.id;
-                                                    dwarf.direction = direction_of_spider;
-                                                }
-                                                else {
-                                                    assert_soft(false, "Dwarf % thought it detected an enemy entity, but actually didn't?", dwarf.id);
-                                                }
-
-                                                particle_create_dwarf_aggro(dwarf.pos, dwarf.id);
-                                                dwarf_transition_state(dwarf, .ATTACKING);
-                                                is_dwarf_done_deciding = true;
-                                            }
-                                        } else {
-                                            dwarf.ignore_goblins_for -= 1;
-                                        }
-                                    }
-
-                                    // TODO: faster mine speed while on path
-                                    //
-                                    // Check if the dwarf is on a path arrow. If he is, then his new mission is to follow it.
-                                    if !is_dwarf_done_deciding {
-                                        for path: paths {
-                                            if dwarf_tile_id == path.start_tile_id {
-                                                tile_ids_on_path := get_tile_ids_on_path(path);
-                                                assert_soft(tile_ids_on_path.count > 0, "Dwarf % was trying to follow arrow but it went nowhere?\n", dwarf.id);
-
-                                                // Don't include the start tile, because then we softlock.
-                                                tile_ids_on_path.data  += 1;
-                                                tile_ids_on_path.count -= 1;
-
-                                                ok := dwarf_tile_ids_to_target_set(dwarf, tile_ids_on_path);
-                                                if ok {
-                                                    dwarf.is_moving_quickly = true;
-                                                    is_dwarf_done_deciding = true;
-                                                    dwarf_can_remain_undecided = false;
-                                                }
-
-                                                break;
-                                            }
-                                        }
-                                    }
-
-                                    // Dwarf warrior decisions
-                                    if !is_dwarf_done_deciding {
-                                        // PERF: is this too expensive to do every frame?
-                                        //
-                                        // If the dwarf is a warrior, actively seek out enemies
-                                        if dwarf.dwarf_type == .WARRIOR {
-                                            nearby_goblin_status := deal_with_nearby_enemies(dwarf);
-
-                                            if nearby_goblin_status == .NEARBY_ENEMY_NOT_FOUND {
-                                                is_dwarf_on_patrol := dwarf_warrior_patrol(dwarf);
-                                                is_dwarf_done_deciding = is_dwarf_on_patrol;
-                                            }
-                                        }
-                                    }
-
-                                    if !is_dwarf_done_deciding {
-                                        // If the dwarf has no targets, give him a new one
-                                        if dwarf.tile_ids_on_path.count == 0 {
-                                            dwarf.is_moving_quickly = false;
-
-                                            result := try_to_set_dwarf_random_new_target(dwarf, false);
-
-                                            // If there are no directions for this dwarf to go this frame,
-                                            // just do nothing and then check again the next frame.
-                                            if result == .NO_DIRECTION_FOUND {
-                                                dwarf_can_remain_undecided = true;
-                                                is_dwarf_done_deciding     = true;
-                                            }
-                                        }
-                                    }
-
-                                    if dwarf.tile_ids_on_path.count > 0 {
-                                        tile_id_next_in_dwarfs_path := dwarf.tile_ids_on_path[0];
-
-                                        // Set dwarf to face the direction of the new target
-                                        if is_tile_id_neighbor_of_tile_id_cardinal(tile_id_next_in_dwarfs_path, dwarf_tile_id) {
-                                            dwarf.direction = get_direction_of_cardinal_neighbor(dwarf_tile_id, tile_id_next_in_dwarfs_path);
-                                        }
-
-                                        // If it's walkable, proceed
-                                        if is_tile_id_walkable_for_entity(tile_id_next_in_dwarfs_path, dwarf.id) {
-                                            dwarf_transition_state(dwarf, .MOVING);
-                                        }
-                                        // If it's unmined, then they'll have to mine it
-                                        else if is_tile_mineable(tile_id_next_in_dwarfs_path) {
-                                            dwarf_transition_state(dwarf, .MINING);
-                                            dwarf.tile_id_mining = tile_id_next_in_dwarfs_path;
-
-                                            // Set up the world state to accomodate the fact that the dwarf is about to mine this tile.
-                                            // Plus, do some sanity checks to make sure that everything looks good.
-                                            {
-                                                // Add the tile the dwarf is about to mine to the global table of actively mined tiles and,
-                                                // in doing so, set its health.
-                                                new_health: s32;
-                                                if      is_tile_dirt(tile_id_next_in_dwarfs_path) new_health = xx DIRT_HEALTH;
-                                                else if is_tile_iron(tile_id_next_in_dwarfs_path) new_health = xx IRON_HEALTH;
-                                                else if is_tile_wall(tile_id_next_in_dwarfs_path) new_health = xx WALL_HEALTH;
-                                                else if (
-                                                    is_tile_water_still(dwarf.tile_id_mining) ||
-                                                    is_tile_water_flowing(dwarf.tile_id_mining) ||
-                                                    is_tile_lava_still(dwarf.tile_id_mining) ||
-                                                    is_tile_lava_flowing(dwarf.tile_id_mining)
-                                                ) {
-                                                    // If you try to mine liquid, you're fucking banned
-                                                    array_add(*dwarf_ids_to_kill_this_frame, dwarf.id);
-                                                    is_dwarf_done_deciding = true;
-                                                }
-                                                else {
-                                                    print_vars(get_tile_by_id(tile_id_next_in_dwarfs_path));
-                                                    assert_soft(false, "Dwarf % tryna mine some weird ass shit (tile id %)", dwarf.id, tile_id_next_in_dwarfs_path);
-                                                }
-
-                                                tile := get_tile_by_id(tile_id_next_in_dwarfs_path);
-                                                if tile then tile.health = xx new_health;
-                                            }
-                                        }
-                                        // If it's unwalkable and unmineable, they're going to have to wait. This can happen if they're
-                                        // trying to move to a tile that a dwarf is already occupying.
-                                        else {
-                                            dwarf_can_remain_undecided = true;
-                                            dwarf.is_moving_quickly    = false;
-                                        }
-                                    }
-
-                                    assert_soft(dwarf.state != .DECIDING || dwarf_can_remain_undecided, "Dwarf % got to end of DECIDING state without making a decision", dwarf.id);
-
-                                case .MOVING;
-                                    assert_soft(dwarf.tile_ids_on_path.count > 0, "Dwarf % wanted to move, but has nowhere to go", dwarf.id);
-
-                                    target_tile_id  := dwarf.tile_ids_on_path[0];
-                                    target_tile_pos := get_tile_pos_by_id(target_tile_id);
-
-                                    if dwarf.spawn_grace_period_ms <= 0 && !is_tile_id_walkable_for_entity(target_tile_id, dwarf.id) {
-                                        assert_soft(false, "Dwarf % is trying to move into the invalid tile %\n", dwarf.id, target_tile_id);
-                                    }
-
-                                    // Calculate the squared distance (use squared distances so we can avoid a sqrtf).
-                                    dx := target_tile_pos.x - dwarf.pos.x;
-                                    dy := target_tile_pos.y - dwarf.pos.y;
-                                    distance_squared := (dx * dx) + (dy * dy);
-
-                                    // Calculate the squared step size
-                                    speed := ifx dwarf.is_moving_quickly then DWARF_MOVE_SPEED_FAST else DWARF_MOVE_SPEED;
-                                    step_size := speed * context.dt_seconds;
-                                    step_size_squared := step_size * step_size;
-
-                                    dwarf_pretty_much_reached_target := distance_squared <= step_size_squared;
-
-                                    if dwarf_pretty_much_reached_target {
-                                        // Teleport dwarf to the target tile to remove any floating point weirdness.
-                                        dwarf.pos = target_tile_pos;
-
-                                        // Remove the target from the tile ids on path
-                                        array_ordered_remove_by_index(*(dwarf.tile_ids_on_path), 0);
-
-                                        // Figure out what to do next
-                                        dwarf_transition_state(dwarf, .DECIDING);
-                                    } else {
-                                        move_one_step_towards_its_next_target_cardinal(dwarf, speed);
-                                        // Remain in the .MOVING state, since we didn't reach the target yet
-                                    }
-
-                                case .MINING;
-                                    assert_soft(dwarf.tile_id_mining > 0, "Dwarf % tryna mine but he got no gotdamn tile to mine!!!!!!!", dwarf.id);
-
-                                    tile_to_mine := get_tile_by_id(dwarf.tile_id_mining);
-                                    if tile_to_mine == null {
-                                        set_tile_as_type(dwarf.tile_id_mining, .TOUCHED_DIRT, false, false);
-                                        tile_to_mine = get_tile_by_id(dwarf.tile_id_mining);
-                                    }
-
-                                    // It's possible for the tile the dwarf is mining to suddenly be changed, like into obsidian.
-                                    // In this case, the dwarf should abandon the idea of mining its current tile.
-                                    if tile_to_mine.health <= 0 || !is_tile_mineable(dwarf.tile_id_mining) {
-                                        array_reset(*(dwarf.tile_ids_on_path));
-                                        dwarf_transition_state(dwarf, .DECIDING);
-                                    } else {
                                         if did_dwarf_do_action_this_animation_frame(dwarf) {
                                             dwarf.did_anim_action = true;
 
-                                            // create some particles
-                                            direction_to_spawn_particles : Direction;
-                                            if dwarf.tile_id_mining == dwarf_tile_id - context.world_cols {
-                                                direction_to_spawn_particles = .NORTH;
-                                            } else if dwarf.tile_id_mining == dwarf_tile_id + context.world_cols {
-                                                direction_to_spawn_particles = .SOUTH;
-                                            } else if dwarf.tile_id_mining == dwarf_tile_id + 1 {
-                                                direction_to_spawn_particles = .EAST;
-                                            } else if dwarf.tile_id_mining == dwarf_tile_id - 1 {
-                                                direction_to_spawn_particles = .WEST;
-                                            }
+                                            // Hit check
+                                            rng := random_get_within_range(0, 1);
+                                            swing_connected := rng <= dwarf_get_hit_chance(dwarf);
 
-                                            particle_create_mine_chip(dwarf_center, 5, direction_to_spawn_particles);
+                                            if swing_connected {
+                                                damage := dwarf_get_attack_damage(dwarf);
+                                                entity_center := Vector2.{
+                                                    entity.pos.x + TILEMAP_GENERAL_WORLD_WIDTH  * 0.5,
+                                                    entity.pos.y + TILEMAP_GENERAL_WORLD_HEIGHT * 0.5,
+                                                };
+                                                particle_create_damage(entity_center, damage, dwarf.direction);
 
-                                            try_to_play_sound(SoundEffectType.DIGGING, false);
+                                                entity.hp -= damage;
 
-                                            // Decrease the tile health by the dwarf mining damage
-                                            new_health := tile_to_mine.health - dwarf_get_dig_damage(dwarf);
-
-                                            if new_health <= 0 {
-                                                just_mined_iron := is_tile_iron(dwarf.tile_id_mining);
-                                                
-                                                should_get_gold_from_mining_tile   := dwarf.dwarf_type == .MINER;
-                                                should_get_points_from_mining_tile := dwarf.dwarf_type == .MINER;
-                                                set_tile_as_type(dwarf.tile_id_mining, .MINED, should_get_points_from_mining_tile, should_get_gold_from_mining_tile);
-
-                                                // If we just cracked into a cave, we'll need to reveal the cave and do anything
-                                                // that cave type needs (e.g. spawn water, lava, monsters, etc.).
-                                                revealed_cave, cave_type := reveal_cave_if_necessary(dwarf.tile_id_mining, true, false);
-
-                                                // Dwarf miners have some follow up tasks they have to do in certain scenarios, like finding
-                                                // the next tile in an iron deposit or finding and picking up all of the treasure in a treasure
-                                                // cave.
-                                                if dwarf.dwarf_type == .MINER {
-                                                    if just_mined_iron {
-                                                        found_next_iron_in_deposit, _, tile_ids_to_next_iron_tile :=
-                                                            detect_tile_within_radius(dwarf_tile_id, 3, is_tile_iron, false, dwarf.id);
-                                                        if found_next_iron_in_deposit {
-                                                            dwarf_tile_ids_to_target_set(dwarf, tile_ids_to_next_iron_tile);
-                                                        }
-                                                    }
-
-                                                    if revealed_cave && cave_type == .TREASURE {
-                                                        found, _, tile_ids_to_next_treasure_tile := detect_tile_within_radius(dwarf.tile_id_mining, 10, is_tile_treasure, true, dwarf.id);
-                                                        if found {
-                                                            // Teleport dwarf to the center of the tile he's standing on before changing his pathing.
-                                                            // Without doing this, the dwarf can end up being misaligned.
-                                                            dwarf.pos = dwarf_tile.pos;
-
-                                                            dwarf_tile_ids_to_target_set(dwarf, tile_ids_to_next_treasure_tile);
-                                                        }
-                                                    }
+                                                if entity.hp <= 0 {
+                                                    // TODO: probably some nice way of collapsing this
+                                                    if      goblin_found       then entity_kill_by_id(entity.id, Goblin);
+                                                    else if shaman_found       then entity_kill_by_id(entity.id, Shaman);
+                                                    else if spider_queen_found then entity_kill_by_id(entity.id, SpiderQueen);
+                                                    else if spider_found       then entity_kill_by_id(entity.id, Spider);
+                                                    dwarf_transition_state(dwarf, .DECIDING);
                                                 }
-
-                                                dwarf_transition_state(dwarf, .DECIDING);
+                                            } else {
+                                                particle_create_miss_text(Vector2.{ entity.pos.x, entity.pos.y + TILEMAP_GENERAL_WORLD_HEIGHT * 0.5 });
                                             }
-
-                                            tile_to_mine.health = xx new_health;
-                                        }
-                                    }
-
-                                case .ATTACKING;
-                                    // TODO: dry this up
-                                    //
-                                    // Make sure the entity is still alive, it's possible that other dwarves have killed it this frame.
-                                    goblin_found, goblin_index := table_find(*goblin_id_to_index, dwarf.entity_id_attacking);
-                                    shaman_found, shaman_index := table_find(*shaman_id_to_index, dwarf.entity_id_attacking);
-                                    spider_queen_found, spider_queen_index := table_find(*spider_queen_id_to_index, dwarf.entity_id_attacking);
-                                    spider_found, spider_index := table_find(*spider_id_to_index, dwarf.entity_id_attacking);
-                                    found := goblin_found || shaman_found || spider_queen_found || spider_found;
-
-                                    if found {
-                                        // TODO: extract this
-                                        entity : *Entity;
-                                        if goblin_found then entity = cast(*Entity) *(goblins[goblin_index]);
-                                        else if shaman_found then entity = cast(*Entity) *(shamans[shaman_index]);
-                                        else if spider_queen_found then entity = cast(*Entity) *(spider_queens[spider_queen_index]);
-                                        else if spider_found then entity = cast(*Entity) *(spiders[spider_index]);
-                                        else assert_soft(false, "Dwarf % thought it detected an enemy, but actually didn't?", dwarf.id);
-
-                                        entity_canonical_tile_id := entity_get_canonical_tile_id(entity);
-                                        entity_tile_ids := entity_get_tile_ids(entity);
-
-                                        if is_entity_cardinal_neighbor_of_other_entity(dwarf, entity) {
-                                            assert_soft(dwarf.entity_id_attacking == entity.id, "Dwarf % thinks he's attacking entity % but really found entity %", dwarf.id, dwarf.entity_id_attacking, entity.id);
-
-                                            if did_dwarf_do_action_this_animation_frame(dwarf) {
-                                                dwarf.did_anim_action = true;
-
-                                                // Hit check
-                                                rng := random_get_within_range(0, 1);
-                                                swing_connected := rng <= dwarf_get_hit_chance(dwarf);
-
-                                                if swing_connected {
-                                                    damage := dwarf_get_attack_damage(dwarf);
-                                                    entity_center := Vector2.{
-                                                        entity.pos.x + TILEMAP_GENERAL_WORLD_WIDTH  * 0.5,
-                                                        entity.pos.y + TILEMAP_GENERAL_WORLD_HEIGHT * 0.5,
-                                                    };
-                                                    particle_create_damage(entity_center, damage, dwarf.direction);
-
-                                                    entity.hp -= damage;
-
-                                                    if entity.hp <= 0 {
-                                                        // TODO: probably some nice way of collapsing this
-                                                        if      goblin_found       then entity_kill_by_id(entity.id, Goblin);
-                                                        else if shaman_found       then entity_kill_by_id(entity.id, Shaman);
-                                                        else if spider_queen_found then entity_kill_by_id(entity.id, SpiderQueen);
-                                                        else if spider_found       then entity_kill_by_id(entity.id, Spider);
-                                                        dwarf_transition_state(dwarf, .DECIDING);
-                                                    }
-                                                } else {
-                                                    particle_create_miss_text(Vector2.{ entity.pos.x, entity.pos.y + TILEMAP_GENERAL_WORLD_HEIGHT * 0.5 });
-                                                }
-                                            }
-                                        } else {
-                                            dwarf_transition_state(dwarf, .DECIDING);
                                         }
                                     } else {
                                         dwarf_transition_state(dwarf, .DECIDING);
                                     }
-                                case .FIRED_BY_CANNON;
-                                    assert_soft(dwarf.dwarf_type == .WARRIOR, "Expected on dwarf warriors to ever be fired by a cannon, but dwarf % is a % and is in the FIRED_BY_CANNON state", dwarf.id, dwarf.dwarf_type);
-                                    assert_soft(dwarf.tile_id_cannon_fired_at > 0, "Dwarf % was fired by cannon but has no tile id marked as being shot at", dwarf.id);
+                                } else {
+                                    dwarf_transition_state(dwarf, .DECIDING);
+                                }
+                            case .FIRED_BY_CANNON;
+                                assert_soft(dwarf.dwarf_type == .WARRIOR, "Expected on dwarf warriors to ever be fired by a cannon, but dwarf % is a % and is in the FIRED_BY_CANNON state", dwarf.id, dwarf.dwarf_type);
+                                assert_soft(dwarf.tile_id_cannon_fired_at > 0, "Dwarf % was fired by cannon but has no tile id marked as being shot at", dwarf.id);
 
-                                    // TODO: keep track of active animation so we don't have to search for it like this
-                                    //
-                                    // Make them rotate while in the air
-                                    for *anim: dwarf.animations {
-                                        if anim.active then anim.rotation += 10;
-                                    }
+                                // TODO: keep track of active animation so we don't have to search for it like this
+                                //
+                                // Make them rotate while in the air
+                                for *anim: dwarf.animations {
+                                    if anim.active then anim.rotation += 10;
+                                }
 
-                                    target_tile_id  := dwarf.tile_id_cannon_fired_at;
-                                    target_tile_pos := get_tile_pos_by_id(target_tile_id);
+                                target_tile_id  := dwarf.tile_id_cannon_fired_at;
+                                target_tile_pos := get_tile_pos_by_id(target_tile_id);
 
-                                    dx := target_tile_pos.x - dwarf.pos.x;
-                                    dy := target_tile_pos.y - dwarf.pos.y;
-                                    distance_squared := (dx * dx) + (dy * dy);
+                                dx := target_tile_pos.x - dwarf.pos.x;
+                                dy := target_tile_pos.y - dwarf.pos.y;
+                                distance_squared := (dx * dx) + (dy * dy);
 
-                                    speed := DWARF_FIRED_BY_CANNON_SPEED;
-                                    step_size := speed * context.dt_seconds;
-                                    step_size_squared := step_size * step_size;
+                                speed := DWARF_FIRED_BY_CANNON_SPEED;
+                                step_size := speed * context.dt_seconds;
+                                step_size_squared := step_size * step_size;
 
-                                    dwarf_pretty_much_reached_target := distance_squared <= step_size_squared;
+                                dwarf_pretty_much_reached_target := distance_squared <= step_size_squared;
 
-                                    if dwarf_pretty_much_reached_target {
-                                        // Teleport dwarf to the target tile to remove any floating point weirdness.
-                                        dwarf.pos = target_tile_pos;
+                                if dwarf_pretty_much_reached_target {
+                                    // Teleport dwarf to the target tile to remove any floating point weirdness.
+                                    dwarf.pos = target_tile_pos;
 
-                                        // Remove the tile id fired at
-                                        dwarf.tile_id_cannon_fired_at = 0;
+                                    // Remove the tile id fired at
+                                    dwarf.tile_id_cannon_fired_at = 0;
 
-                                        // Figure out what to do next
-                                        dwarf_transition_state(dwarf, .DECIDING);
-                                    } else {
-                                        dist := sqrt(distance_squared);
-                                        dwarf.pos.x += (dx / dist) * step_size;
-                                        dwarf.pos.y += (dy / dist) * step_size;
-                                    }
+                                    // Figure out what to do next
+                                    dwarf_transition_state(dwarf, .DECIDING);
+                                } else {
+                                    dist := sqrt(distance_squared);
+                                    dwarf.pos.x += (dx / dist) * step_size;
+                                    dwarf.pos.y += (dy / dist) * step_size;
+                                }
 
-                                case .IDLE;
-                            }
+                            case .IDLE;
                         }
 
-                        if !is_dwarf_done_updating {
-                            // TODO: maintain active animation index so we don't need to search for it
-                            //
-                            // Update animations
-                            for *anim: dwarf.animations {
-                                if !anim.active continue;
+                        // TODO: maintain active animation index so we don't need to search for it
+                        //
+                        // Update animations
+                        for *anim: dwarf.animations {
+                            if !anim.active continue;
 
-                                reset_anim := sprite_update(anim, context.dt_seconds);
-                                if reset_anim then dwarf.did_anim_action = false;
-                            }
+                            reset_anim := sprite_update(anim, context.dt_seconds);
+                            if reset_anim then dwarf.did_anim_action = false;
                         }
                     }
 
@@ -3046,229 +3045,221 @@ update_and_draw_frame_round :: () {
                         defer goblin_index -= 1;
                         goblin := *(goblins[goblin_index]);
 
-                        is_goblin_done_updating := false;
-
                         goblin_tile_id := entity_get_canonical_tile_id(goblin);
                         goblin_tile    := get_tile_by_id(goblin_tile_id);
 
-                        // Kill goblin if touching liquid
-                        if is_tile_liquid(goblin_tile) {
-                            entity_kill_by_index(goblin_index, Goblin);
-                            is_goblin_done_updating = true;
-                        }
+                        if entity_kill_if_touching_liquid(goblin_index, goblin_tile, Goblin) continue;
 
                         entity_direction_update(goblin);
+                        
+                        if #complete goblin.state == {
+                            case .DECIDING;
+                                is_goblin_done_deciding := false;
+                                goblin_can_remain_undecided := false;
 
-                        if !is_goblin_done_updating {
-                            if #complete goblin.state == {
-                                case .DECIDING;
-                                    is_goblin_done_deciding := false;
-                                    goblin_can_remain_undecided := false;
+                                assert_soft(xx Vector2Equals(goblin.pos, goblin_tile.pos), "Goblin % was not precisely on its tile while deciding what to do next.", goblin.id);
 
-                                    assert_soft(xx Vector2Equals(goblin.pos, goblin_tile.pos), "Goblin % was not precisely on its tile while deciding what to do next.", goblin.id);
+                                // If there are any cardinal neighbor dwarves, turn and attack them.
+                                if !is_goblin_done_deciding {
+                                    detected, dwarf, direction_of_dwarf := find_cardinal_neighbor_entity(goblin_tile_id, Dwarf);
+                                    if detected {
+                                        goblin.direction = direction_of_dwarf;
+                                        goblin_transition_state(goblin, .ATTACKING);
+                                        goblin.entity_id_attacking = dwarf.id;
 
-                                    // If there are any cardinal neighbor dwarves, turn and attack them.
-                                    if !is_goblin_done_deciding {
-                                        detected, dwarf, direction_of_dwarf := find_cardinal_neighbor_entity(goblin_tile_id, Dwarf);
-                                        if detected {
-                                            goblin.direction = direction_of_dwarf;
-                                            goblin_transition_state(goblin, .ATTACKING);
-                                            goblin.entity_id_attacking = dwarf.id;
-
-                                            is_goblin_done_deciding = true;
-                                        }
+                                        is_goblin_done_deciding = true;
                                     }
+                                }
 
-                                    // If there are any cardinal neighbor outposts, turn and fight them.
-                                    if !is_goblin_done_deciding {
-                                        detected, outpost := find_cardinal_neighbor_entity(goblin_tile_id, Outpost);
+                                // If there are any cardinal neighbor outposts, turn and fight them.
+                                if !is_goblin_done_deciding {
+                                    detected, outpost := find_cardinal_neighbor_entity(goblin_tile_id, Outpost);
 
-                                        if detected {
-                                            // TODO: set goblin direction
-                                            goblin_transition_state(goblin, .ATTACKING);
-                                            goblin.entity_id_attacking = outpost.id;
+                                    if detected {
+                                        // TODO: set goblin direction
+                                        goblin_transition_state(goblin, .ATTACKING);
+                                        goblin.entity_id_attacking = outpost.id;
 
-                                            is_goblin_done_deciding = true;
-                                        }
+                                        is_goblin_done_deciding = true;
                                     }
+                                }
 
-                                    // If there are any dwarves within line of sight, move towards the tile they're spotted on.
-                                    if !is_goblin_done_deciding {
-                                        detected, _, tile_ids_path := find_line_of_sight_entity(goblin_tile_id, Dwarf, GOBLIN_LINE_OF_SIGHT_TILE_COUNT);
+                                // If there are any dwarves within line of sight, move towards the tile they're spotted on.
+                                if !is_goblin_done_deciding {
+                                    detected, _, tile_ids_path := find_line_of_sight_entity(goblin_tile_id, Dwarf, GOBLIN_LINE_OF_SIGHT_TILE_COUNT);
 
-                                        if detected {
-                                            print_vars("detected!\n");
+                                    if detected {
+                                        print_vars("detected!\n");
+                                        set_tile_ids_on_path(goblin, *tile_ids_path);
+                                        is_goblin_done_deciding = true;
+                                    }
+                                }
+
+                                // If there are any dwarves within 3 tiles, move towards them.
+                                if !is_goblin_done_deciding {
+                                    detected, dwarf, tile_ids_path := detect_entity_within_radius(Dwarf, goblin_tile_id, 3, true, goblin.id);
+
+                                    if detected {
+                                        if goblin_tile_id != get_tile_id_by_pos(dwarf.pos) {
                                             set_tile_ids_on_path(goblin, *tile_ids_path);
-                                            is_goblin_done_deciding = true;
                                         }
+                                        is_goblin_done_deciding = true;
                                     }
+                                }
 
-                                    // If there are any dwarves within 3 tiles, move towards them.
-                                    if !is_goblin_done_deciding {
-                                        detected, dwarf, tile_ids_path := detect_entity_within_radius(Dwarf, goblin_tile_id, 3, true, goblin.id);
-
-                                        if detected {
-                                            if goblin_tile_id != get_tile_id_by_pos(dwarf.pos) {
-                                                set_tile_ids_on_path(goblin, *tile_ids_path);
-                                            }
-                                            is_goblin_done_deciding = true;
-                                        }
+                                // If there are any outposts within line of sight, move towards the tile they're spotted on.
+                                if !is_goblin_done_deciding {
+                                    detected, _, tile_ids_path := find_line_of_sight_entity(goblin_tile_id, Outpost, GOBLIN_LINE_OF_SIGHT_TILE_COUNT);
+                                    
+                                    if detected {
+                                        set_tile_ids_on_path(goblin, *tile_ids_path);
+                                        is_goblin_done_deciding = true;
                                     }
+                                }
 
-                                    // If there are any outposts within line of sight, move towards the tile they're spotted on.
-                                    if !is_goblin_done_deciding {
-                                        detected, _, tile_ids_path := find_line_of_sight_entity(goblin_tile_id, Outpost, GOBLIN_LINE_OF_SIGHT_TILE_COUNT);
-                                        
-                                        if detected {
+                                // If there are any outposts within 10 tiles, move towards them.
+                                if !is_goblin_done_deciding {
+                                    detected, outpost, tile_ids_path := detect_entity_within_radius(Outpost, goblin_tile_id, 10, true, goblin.id);
+
+                                    if detected {
+                                        if goblin_tile_id != get_tile_id_by_pos(outpost.pos) {
                                             set_tile_ids_on_path(goblin, *tile_ids_path);
-                                            is_goblin_done_deciding = true;
                                         }
+                                        is_goblin_done_deciding = true;
                                     }
+                                }
 
-                                    // If there are any outposts within 10 tiles, move towards them.
-                                    if !is_goblin_done_deciding {
-                                        detected, outpost, tile_ids_path := detect_entity_within_radius(Outpost, goblin_tile_id, 10, true, goblin.id);
-
-                                        if detected {
-                                            if goblin_tile_id != get_tile_id_by_pos(outpost.pos) {
-                                                set_tile_ids_on_path(goblin, *tile_ids_path);
-                                            }
-                                            is_goblin_done_deciding = true;
-                                        }
-                                    }
-
-                                    if goblin.state == .DECIDING {
-                                        if can_entity_make_progress(goblin) {
+                                if goblin.state == .DECIDING {
+                                    if can_entity_make_progress(goblin) {
+                                        goblin.direction = get_direction_of_cardinal_neighbor(goblin_tile_id, goblin.tile_ids_on_path[0]);
+                                        goblin_transition_state(goblin, .MOVING);
+                                    } else {
+                                        result := try_to_set_goblin_random_new_target(goblin);
+                                        if result == .DIRECTION_FOUND {
                                             goblin.direction = get_direction_of_cardinal_neighbor(goblin_tile_id, goblin.tile_ids_on_path[0]);
                                             goblin_transition_state(goblin, .MOVING);
                                         } else {
-                                            result := try_to_set_goblin_random_new_target(goblin);
-                                            if result == .DIRECTION_FOUND {
-                                                goblin.direction = get_direction_of_cardinal_neighbor(goblin_tile_id, goblin.tile_ids_on_path[0]);
-                                                goblin_transition_state(goblin, .MOVING);
-                                            } else {
-                                                goblin_can_remain_undecided = true;
-                                            }
+                                            goblin_can_remain_undecided = true;
                                         }
                                     }
+                                }
 
-                                    assert_soft(goblin.state != .DECIDING || goblin_can_remain_undecided, "Goblin % got to end of DECIDING state without making a decision\n", goblin.id);
+                                assert_soft(goblin.state != .DECIDING || goblin_can_remain_undecided, "Goblin % got to end of DECIDING state without making a decision\n", goblin.id);
 
-                                case .MOVING;
-                                    assert_soft(goblin.tile_ids_on_path.count > 0, "Goblin % was moving somewhere but has no target\n", goblin.id);
+                            case .MOVING;
+                                assert_soft(goblin.tile_ids_on_path.count > 0, "Goblin % was moving somewhere but has no target\n", goblin.id);
 
-                                    target_tile_id  := goblin.tile_ids_on_path[0];
-                                    target_tile_pos := get_tile_pos_by_id(target_tile_id);
+                                target_tile_id  := goblin.tile_ids_on_path[0];
+                                target_tile_pos := get_tile_pos_by_id(target_tile_id);
 
-                                    tile_id_next_in_goblin_path := goblin.tile_ids_on_path[0];
+                                tile_id_next_in_goblin_path := goblin.tile_ids_on_path[0];
 
-                                    goblin_pretty_much_reached_target := values_are_close(goblin.pos, target_tile_pos, 1);
-                                    if goblin_pretty_much_reached_target {
-                                        // Teleport goblin to the target tile to remove any floating point weirdness.
-                                        goblin.pos = target_tile_pos;
+                                goblin_pretty_much_reached_target := values_are_close(goblin.pos, target_tile_pos, 1);
+                                if goblin_pretty_much_reached_target {
+                                    // Teleport goblin to the target tile to remove any floating point weirdness.
+                                    goblin.pos = target_tile_pos;
 
-                                        // Remove the target from the tile ids on path
-                                        // PERF: These would be a lot faster if we just stored the paths backwards so we didn't
-                                        // need to do an ordered remove here.
-                                        array_ordered_remove_by_index(*goblin.tile_ids_on_path, 0);
+                                    // Remove the target from the tile ids on path
+                                    // PERF: These would be a lot faster if we just stored the paths backwards so we didn't
+                                    // need to do an ordered remove here.
+                                    array_ordered_remove_by_index(*goblin.tile_ids_on_path, 0);
 
-                                        // Figure out what to do next
-                                        goblin_transition_state(goblin, .DECIDING);
-                                    } else {
-                                        move_one_step_towards_its_next_target_cardinal(goblin, GOBLIN_MOVE_SPEED);
-                                    }
+                                    // Figure out what to do next
+                                    goblin_transition_state(goblin, .DECIDING);
+                                } else {
+                                    move_one_step_towards_its_next_target_cardinal(goblin, GOBLIN_MOVE_SPEED);
+                                }
 
-                                case .ATTACKING;
-                                    assert_soft(goblin.entity_id_attacking > 0, "Goblin % is in attack state but has no target\n", goblin.id);
+                            case .ATTACKING;
+                                assert_soft(goblin.entity_id_attacking > 0, "Goblin % is in attack state but has no target\n", goblin.id);
 
-                                    // TODO: this blows, fix this!!!!!!!!!!!!!
-                                    //
-                                    // Make sure the entity is still alive, it's possible that other goblins have killed it this frame.
-                                    found: bool;
-                                    entity_index: s64;
-                                    entity: *Entity;
-                                    is_dwarf := false; // TODO: fix this!!!!!!!!!!!!!!!
+                                // TODO: this blows, fix this!!!!!!!!!!!!!
+                                //
+                                // Make sure the entity is still alive, it's possible that other goblins have killed it this frame.
+                                found: bool;
+                                entity_index: s64;
+                                entity: *Entity;
+                                is_dwarf := false; // TODO: fix this!!!!!!!!!!!!!!!
 
-                                    found, entity_index = table_find(*dwarf_id_to_index, goblin.entity_id_attacking);
+                                found, entity_index = table_find(*dwarf_id_to_index, goblin.entity_id_attacking);
+                                if found {
+                                    is_dwarf = true;
+                                    entity = *dwarves[entity_index];
+                                } else {
+                                    found, entity_index = table_find(*outpost_id_to_index, goblin.entity_id_attacking);
                                     if found {
-                                        is_dwarf = true;
-                                        entity = *dwarves[entity_index];
-                                    } else {
-                                        found, entity_index = table_find(*outpost_id_to_index, goblin.entity_id_attacking);
-                                        if found {
-                                            entity = *outposts[entity_index];
+                                        entity = *outposts[entity_index];
 
-                                            // If this goblin is attacking the home base
-                                            if entity_index == 0 && context.game_state.home_base_under_attack_cooldown_ms <= 0 {
-                                                create_alert(.HOME_BASE_UNDER_ATTACK, entity.pos);
-                                                context.game_state.home_base_under_attack_cooldown_ms = HOME_BASE_UNDER_ATTACK_COOLDOWN_MS;
-                                            }
-                                            // TODO: create alert for generic outpost under attack?
+                                        // If this goblin is attacking the home base
+                                        if entity_index == 0 && context.game_state.home_base_under_attack_cooldown_ms <= 0 {
+                                            create_alert(.HOME_BASE_UNDER_ATTACK, entity.pos);
+                                            context.game_state.home_base_under_attack_cooldown_ms = HOME_BASE_UNDER_ATTACK_COOLDOWN_MS;
+                                        }
+                                        // TODO: create alert for generic outpost under attack?
+                                    }
+                                }
+
+                                if found {
+                                    assert_soft(goblin.entity_id_attacking == entity.id, "Goblin % thinks he's attacking entity % but really found entity %", goblin.id, goblin.entity_id_attacking, entity.id);
+
+                                    // Turn the goblin sprite to face whatever way it should be
+                                    // if goblin.is_facing_left  && entity.pos.x > goblin_tile.pos.x then goblin.is_facing_left = false;
+                                    // if !goblin.is_facing_left && entity.pos.x < goblin_tile.pos.x then goblin.is_facing_left = true;
+
+                                    stop_trying_to_attack := false;
+                                    // If attacking a dwarf, make sure it's still in reach
+                                    if is_dwarf {
+                                        detected, dwarf, direction := find_cardinal_neighbor_entity(goblin_tile_id, Dwarf);
+
+                                        if !detected {
+                                            goblin_transition_state(goblin, .DECIDING);
+                                            goblin.entity_id_attacking = 0;
+                                            stop_trying_to_attack = true;
                                         }
                                     }
 
-                                    if found {
-                                        assert_soft(goblin.entity_id_attacking == entity.id, "Goblin % thinks he's attacking entity % but really found entity %", goblin.id, goblin.entity_id_attacking, entity.id);
+                                    if !stop_trying_to_attack {
+                                        // TODO: probably want a function for this
+                                        anim_index   : s64 = xx GoblinAnimation.ATTACK;
+                                        action_frame := GOBLIN_ANIMATION_ATTACK_FRAME_ACTION;
 
-                                        // Turn the goblin sprite to face whatever way it should be
-                                        // if goblin.is_facing_left  && entity.pos.x > goblin_tile.pos.x then goblin.is_facing_left = false;
-                                        // if !goblin.is_facing_left && entity.pos.x < goblin_tile.pos.x then goblin.is_facing_left = true;
+                                        frame := sprite_animation_get_current_frame(goblin.animations[anim_index]);
 
-                                        stop_trying_to_attack := false;
-                                        // If attacking a dwarf, make sure it's still in reach
-                                        if is_dwarf {
-                                            detected, dwarf, direction := find_cardinal_neighbor_entity(goblin_tile_id, Dwarf);
+                                        if frame == action_frame && !goblin.did_anim_action {
+                                            goblin.did_anim_action = true;
 
-                                            if !detected {
-                                                goblin_transition_state(goblin, .DECIDING);
-                                                goblin.entity_id_attacking = 0;
-                                                stop_trying_to_attack = true;
-                                            }
-                                        }
+                                            // Hit check
+                                            rng := random_get_within_range(0, 1);
+                                            swing_connected := rng <= GOBLIN_HIT_CHANCE;
 
-                                        if !stop_trying_to_attack {
-                                            // TODO: probably want a function for this
-                                            anim_index   : s64 = xx GoblinAnimation.ATTACK;
-                                            action_frame := GOBLIN_ANIMATION_ATTACK_FRAME_ACTION;
+                                            if swing_connected {
+                                                tarentity_get_canonical_tile_id := entity_get_canonical_tile_id(entity);
 
-                                            frame := sprite_animation_get_current_frame(goblin.animations[anim_index]);
+                                                entity_center := Vector2.{
+                                                    entity.pos.x + TILEMAP_GENERAL_WORLD_WIDTH  * 0.5,
+                                                    entity.pos.y + TILEMAP_GENERAL_WORLD_HEIGHT * 0.5,
+                                                };
+                                                particle_create_damage(entity_center, GOBLIN_ATTACK_DAMAGE_PER_SWING, goblin.direction);
 
-                                            if frame == action_frame && !goblin.did_anim_action {
-                                                goblin.did_anim_action = true;
+                                                entity.hp -= GOBLIN_ATTACK_DAMAGE_PER_SWING;
 
-                                                // Hit check
-                                                rng := random_get_within_range(0, 1);
-                                                swing_connected := rng <= GOBLIN_HIT_CHANCE;
+                                                if entity.hp <= 0 {
+                                                    if is_dwarf entity_kill_by_id(entity.id, Dwarf);
+                                                    else        entity_kill_by_id(entity.id, Outpost);
 
-                                                if swing_connected {
-                                                    tarentity_get_canonical_tile_id := entity_get_canonical_tile_id(entity);
-
-                                                    entity_center := Vector2.{
-                                                        entity.pos.x + TILEMAP_GENERAL_WORLD_WIDTH  * 0.5,
-                                                        entity.pos.y + TILEMAP_GENERAL_WORLD_HEIGHT * 0.5,
-                                                    };
-                                                    particle_create_damage(entity_center, GOBLIN_ATTACK_DAMAGE_PER_SWING, goblin.direction);
-
-                                                    entity.hp -= GOBLIN_ATTACK_DAMAGE_PER_SWING;
-
-                                                    if entity.hp <= 0 {
-                                                        if is_dwarf entity_kill_by_id(entity.id, Dwarf);
-                                                        else        entity_kill_by_id(entity.id, Outpost);
-
-                                                        goblin_transition_state(goblin, .DECIDING);
-                                                        goblin.entity_id_attacking = 0;
-                                                    }
-                                                } else {
-                                                    particle_create_miss_text(Vector2.{ entity.pos.x, entity.pos.y + TILEMAP_GENERAL_WORLD_HEIGHT * 0.5 });
+                                                    goblin_transition_state(goblin, .DECIDING);
+                                                    goblin.entity_id_attacking = 0;
                                                 }
+                                            } else {
+                                                particle_create_miss_text(Vector2.{ entity.pos.x, entity.pos.y + TILEMAP_GENERAL_WORLD_HEIGHT * 0.5 });
                                             }
                                         }
-                                    } else {
-                                        goblin_transition_state(goblin, .DECIDING);
-                                        goblin.entity_id_attacking = 0;
                                     }
-                                case .IDLE;
-                            }
+                                } else {
+                                    goblin_transition_state(goblin, .DECIDING);
+                                    goblin.entity_id_attacking = 0;
+                                }
+                            case .IDLE;
                         }
 
                         // TODO: maintain active animation index so we don't need to search for it
@@ -3286,76 +3277,76 @@ update_and_draw_frame_round :: () {
 
                 // Update outposts
                 update_outposts :: () {
-                    #if DWARF_MINER_SPAWN_ENABLED {
-                        for *outpost: outposts {
-                            if outpost.build_completion_percentage < 1.0 {
-                                outpost.build_completion_percentage += 0.25 * context.dt_seconds;
-                            } else {
-                                outpost.build_completion_percentage = 1.0;
+                    for *outpost: outposts {
+                        if entity_kill_if_touching_liquid(it_index, Outpost) continue;
 
-                                // Home base always spawns miners
-                                if outpost.is_home_base || outpost.is_spawning_miners {
-                                    if outpost.spawn_dwarf_cooldown_ms <= 0 {
-                                        gold_cost := ifx outpost.is_home_base then 0 else 50;
+                        if outpost.build_completion_percentage < 1.0 {
+                            outpost.build_completion_percentage += 0.25 * context.dt_seconds;
+                        } else {
+                            outpost.build_completion_percentage = 1.0;
 
-                                        if context.game_state.gold >= gold_cost {
-                                            create_dwarf(Vector2.{ outpost.pos.x, outpost.pos.y }, .MINER, gold_cost);
-                                        }
+                            // Home base always spawns miners
+                            if outpost.is_home_base || outpost.is_spawning_miners {
+                                if outpost.spawn_dwarf_cooldown_ms <= 0 {
+                                    gold_cost := ifx outpost.is_home_base then 0 else 50;
 
-                                        outpost.spawn_dwarf_cooldown_ms = DWARF_MINER_SPAWN_MS;
-                                    } else {
-                                        outpost.spawn_dwarf_cooldown_ms -= xx (context.dt_seconds * 1000);
+                                    if context.game_state.gold >= gold_cost {
+                                        create_dwarf(Vector2.{ outpost.pos.x, outpost.pos.y }, .MINER, gold_cost);
                                     }
-                                } else {
+
                                     outpost.spawn_dwarf_cooldown_ms = DWARF_MINER_SPAWN_MS;
+                                } else {
+                                    outpost.spawn_dwarf_cooldown_ms -= xx (context.dt_seconds * 1000);
                                 }
+                            } else {
+                                outpost.spawn_dwarf_cooldown_ms = DWARF_MINER_SPAWN_MS;
                             }
+                        }
 
-                            // Enable the outpost menu next frame when the user is no longer holding down select 
-                            if outpost.is_menu_open {
-                                if context.enable_outpost_menu {
-                                    outpost.is_menu_enabled = true;
-                                    context.enable_outpost_menu = false;
-                                }
-                                else if !outpost.is_menu_enabled && !context.is_user_still_holding_select_down_from_opening_outpost_menu {
-                                    context.enable_outpost_menu = true;
-                                }
+                        // Enable the outpost menu next frame when the user is no longer holding down select 
+                        if outpost.is_menu_open {
+                            if context.enable_outpost_menu {
+                                outpost.is_menu_enabled = true;
+                                context.enable_outpost_menu = false;
                             }
+                            else if !outpost.is_menu_enabled && !context.is_user_still_holding_select_down_from_opening_outpost_menu {
+                                context.enable_outpost_menu = true;
+                            }
+                        }
 
-                            // TODO: this isn't exactly updating the outpost... should this go here?
-                            if outpost.cannon_perimeter_particle_ids.count > 0 && outpost.dwarf_warrior_ids.count > 0 {
-                                if context.game_state.controls_state_this_frame.select_is_pressed_once {
-                                    hovered_tile_rect := get_tile_rect_that_pos_is_within(get_world_width(), get_world_height(), TILEMAP_GENERAL_WORLD_WIDTH, TILEMAP_GENERAL_WORLD_HEIGHT, context.mouse_pos_in_world);
-                                    hovered_tile_pos := get_rect_pos(hovered_tile_rect);
+                        // TODO: this isn't exactly updating the outpost... should this go here?
+                        if outpost.cannon_perimeter_particle_ids.count > 0 && outpost.dwarf_warrior_ids.count > 0 {
+                            if context.game_state.controls_state_this_frame.select_is_pressed_once {
+                                hovered_tile_rect := get_tile_rect_that_pos_is_within(get_world_width(), get_world_height(), TILEMAP_GENERAL_WORLD_WIDTH, TILEMAP_GENERAL_WORLD_HEIGHT, context.mouse_pos_in_world);
+                                hovered_tile_pos := get_rect_pos(hovered_tile_rect);
 
-                                    dx := hovered_tile_pos.x - context.mouse_pos_in_world.x;
-                                    dy := hovered_tile_pos.y - context.mouse_pos_in_world.y;
-                                    distance_squared := (dx * dx) + (dy * dy);
-                                    ACCEPTABLE_DISTANCE_SQUARED :: (TILEMAP_GENERAL_WORLD_WIDTH * 50) * (TILEMAP_GENERAL_WORLD_WIDTH * 50);
-                                    hovering_over_tile_in_cannon_range := distance_squared <= ACCEPTABLE_DISTANCE_SQUARED;
+                                dx := hovered_tile_pos.x - context.mouse_pos_in_world.x;
+                                dy := hovered_tile_pos.y - context.mouse_pos_in_world.y;
+                                distance_squared := (dx * dx) + (dy * dy);
+                                ACCEPTABLE_DISTANCE_SQUARED :: (TILEMAP_GENERAL_WORLD_WIDTH * 50) * (TILEMAP_GENERAL_WORLD_WIDTH * 50);
+                                hovering_over_tile_in_cannon_range := distance_squared <= ACCEPTABLE_DISTANCE_SQUARED;
 
-                                    if hovering_over_tile_in_cannon_range {
-                                        // These are "unassigned" because we're going to mutate this array as we assign dwarves to be shot onto them.
-                                        // The spots are doled out until either there are no unassigned spots left, or there are no dwarves left to
-                                        // be shot.
-                                        unassigned_landing_tile_ids := get_cannon_landing_tile_ids(get_tile_id_by_pos(hovered_tile_pos));
-                                        unassigned_dwarf_warriors_available := get_dwarf_warriors_assigned_to_outpost_that_are_present_at_outpost(outpost);
+                                if hovering_over_tile_in_cannon_range {
+                                    // These are "unassigned" because we're going to mutate this array as we assign dwarves to be shot onto them.
+                                    // The spots are doled out until either there are no unassigned spots left, or there are no dwarves left to
+                                    // be shot.
+                                    unassigned_landing_tile_ids := get_cannon_landing_tile_ids(get_tile_id_by_pos(hovered_tile_pos));
+                                    unassigned_dwarf_warriors_available := get_dwarf_warriors_assigned_to_outpost_that_are_present_at_outpost(outpost);
 
-                                        if unassigned_landing_tile_ids.count > 0 && unassigned_dwarf_warriors_available.count > 0 {
-                                            close_outpost_cannon_shooting_mode(outpost);
-                                        }
+                                    if unassigned_landing_tile_ids.count > 0 && unassigned_dwarf_warriors_available.count > 0 {
+                                        close_outpost_cannon_shooting_mode(outpost);
+                                    }
 
-                                        while unassigned_dwarf_warriors_available.count > 0 && unassigned_landing_tile_ids.count > 0 {
-                                            tile_id_index := random_int_within_range(0, unassigned_landing_tile_ids.count - 1);
-                                            tile_id_to_assign := unassigned_landing_tile_ids[tile_id_index];
-                                            dwarf_to_fire := unassigned_dwarf_warriors_available[0];
+                                    while unassigned_dwarf_warriors_available.count > 0 && unassigned_landing_tile_ids.count > 0 {
+                                        tile_id_index := random_int_within_range(0, unassigned_landing_tile_ids.count - 1);
+                                        tile_id_to_assign := unassigned_landing_tile_ids[tile_id_index];
+                                        dwarf_to_fire := unassigned_dwarf_warriors_available[0];
 
-                                            dwarf_to_fire.tile_id_cannon_fired_at = tile_id_to_assign;
-                                            dwarf_to_fire.state = .FIRED_BY_CANNON;
-                                            
-                                            array_unordered_remove_by_index(*unassigned_landing_tile_ids, tile_id_index);
-                                            array_unordered_remove_by_index(*unassigned_dwarf_warriors_available, 0);
-                                        }
+                                        dwarf_to_fire.tile_id_cannon_fired_at = tile_id_to_assign;
+                                        dwarf_to_fire.state = .FIRED_BY_CANNON;
+                                        
+                                        array_unordered_remove_by_index(*unassigned_landing_tile_ids, tile_id_index);
+                                        array_unordered_remove_by_index(*unassigned_dwarf_warriors_available, 0);
                                     }
                                 }
                             }
@@ -3367,7 +3358,12 @@ update_and_draw_frame_round :: () {
                 // Update shamans
                 update_shamans :: () {
                     for *shaman: shamans {
+                        is_shaman_done_updating := false;
+
                         shaman_tile_id := get_tile_id_by_pos(shaman.pos);
+                        shaman_tile    := get_tile_by_id(shaman_tile_id);
+
+                        if entity_kill_if_touching_liquid(it_index, shaman_tile, Shaman) continue;
 
                         // Regardless of state, if there are dwarves neighboring you, turn and attack them,
                         // with the one exception of revealing.
@@ -3442,7 +3438,7 @@ update_and_draw_frame_round :: () {
 
                             case .REVEALING;
                             case .IDLE;
-                        } 
+                        }
 
                         // TODO: maintain active animation index so we don't need to search for it
                         //
@@ -3574,7 +3570,13 @@ update_and_draw_frame_round :: () {
                 // Update spider queens
                 update_spider_queens :: () {
                     for *spider_queen: spider_queens {
+                        is_spider_queen_done_updating := false;
+
                         spider_queen_tile_id := get_tile_id_by_pos(spider_queen.pos);
+                        spider_queen_tile    := get_tile_by_id(spider_queen_tile_id);
+
+                        if entity_kill_if_touching_liquid(it_index, spider_queen_tile, SpiderQueen) then continue;
+
                         tile_ids_to_check_for_dwarves_north := spider_queen_get_tile_ids_to_damage(spider_queen, .NORTH);
                         tile_ids_to_check_for_dwarves_south := spider_queen_get_tile_ids_to_damage(spider_queen, .SOUTH);
                         tile_ids_to_check_for_dwarves_east  := spider_queen_get_tile_ids_to_damage(spider_queen, .EAST);
@@ -3710,12 +3712,7 @@ update_and_draw_frame_round :: () {
                         spider_tile_id := entity_get_canonical_tile_id(spider);
                         spider_tile    := get_tile_by_id(spider_tile_id);
 
-                        // Kill spider if touching liquid
-                        if is_tile_liquid(spider_tile) {
-                            entity_kill_by_index(it_index, Goblin);
-                            is_spider_done_updating = true;
-                        }
-
+                        if entity_kill_if_touching_liquid(it_index, spider_tile, Spider) then continue;
                         entity_direction_update(spider);
 
                         if !is_spider_done_updating {
@@ -7980,15 +7977,14 @@ can_entity_make_progress :: (entity: *$T/interface Moveable) -> bool {
 detect_neighbor :: (tile_id: s32, $entity_type: Type) -> neighbor_detected: bool, entity: *entity_type, direction: Direction
 #modify { return uses_entity_with_as(cast(*Type_Info) entity_type); }
 {
+    tile_id_to_entity := entity_get_tile_id_to_entity(entity_type);
+
     for DIRECTIONS_COMPASS {
         dx := get_tile_direction_id_deltas(it)[0];
         dy := get_tile_direction_id_deltas(it)[1];
 
         neighbor_id := tile_id + dx + dy;
-
-        tile_id_to_entity := entity_get_tile_id_to_entity(entity_type);
-
-        found, entity := table_find(*tile_id_to_entity, neighbor_id);
+        found, entity := table_find(tile_id_to_entity, neighbor_id);
         if (found) return true, entity, it;
     }
 
@@ -7998,15 +7994,13 @@ detect_neighbor :: (tile_id: s32, $entity_type: Type) -> neighbor_detected: bool
 detect_neighbor_cardinal :: (tile_id: s32, $entity_type: Type) -> neighbor_detected: bool, entity: *entity_type, direction: Direction
 #modify { return uses_entity_with_as(cast(*Type_Info) entity_type); }
 {
+    tile_id_to_entity := entity_get_tile_id_to_entity(entity_type);
     for DIRECTIONS_CARDINAL {
         dx := get_tile_direction_id_deltas(it)[0];
         dy := get_tile_direction_id_deltas(it)[1];
 
         neighbor_id := tile_id + dx + dy;
-
-        tile_id_to_entity := entity_get_tile_id_to_entity(entity_type);
-
-        found, neighbor := table_find(*tile_id_to_entity, neighbor_id);
+        found, neighbor := table_find(tile_id_to_entity, neighbor_id);
         if (found) return true, neighbor, it;
     }
 
@@ -10746,7 +10740,7 @@ detect_entity_within_radius :: (
         if !is_tile_fully_mined(id) continue;
         if tile_must_be_walkable && !is_tile_id_walkable_for_entity(id, entity_id_doing_the_searching) continue;
 
-        detected, entity := table_find(*tile_id_to_entity, id);
+        detected, entity := table_find(tile_id_to_entity, id);
         if detected {
             path: [..] s32;
             path.allocator = temp;
@@ -10790,12 +10784,11 @@ detect_entity_within_radius :: (
 find_cardinal_neighbor_entity :: (tile_id: s32, $T: Type) -> found_entity: bool, entity: *T, direction: Direction
 #modify { return uses_entity_with_as(cast(*Type_Info) T); }
 {
+    tile_id_to_entity := entity_get_tile_id_to_entity(T);
+
     for DIRECTIONS_CARDINAL {
         neighbor_id := get_neighbor_tile_id_by_direction(tile_id, it);
-
-        tile_id_to_entity := entity_get_tile_id_to_entity(T);
-        
-        neighbor_has_entity, entity := table_find(*tile_id_to_entity, neighbor_id);
+        neighbor_has_entity, entity := table_find(tile_id_to_entity, neighbor_id);
         if neighbor_has_entity return true, entity, it;
     }
 
@@ -10805,20 +10798,20 @@ find_cardinal_neighbor_entity :: (tile_id: s32, $T: Type) -> found_entity: bool,
 find_line_of_sight_entity :: (tile_id: s32, $T: Type, line_of_sight_tile_count: int) -> bool, *T, tile_ids_path: [] s32
 #modify { return uses_entity_with_as(cast(*Type_Info) T); }
 {
+    tile_id_to_entity := entity_get_tile_id_to_entity(T);
+
     for direction: DIRECTIONS_CARDINAL {
         tile_ids_path : [..] s32;
         tile_ids_path.allocator = temp;
 
         dx := get_tile_direction_id_deltas(direction)[0];
         dy := get_tile_direction_id_deltas(direction)[1];
-
+        
         for distance_multiplier: 1..line_of_sight_tile_count {
             neighbor_id := tile_id + (distance_multiplier * dx) + (distance_multiplier * dy);
             array_add(*tile_ids_path, xx neighbor_id);
 
-            tile_id_to_entity := entity_get_tile_id_to_entity(T);
-
-            neighbor_has_entity, entity := table_find(*tile_id_to_entity, xx neighbor_id);
+            neighbor_has_entity, entity := table_find(tile_id_to_entity, xx neighbor_id);
             if neighbor_has_entity return true, entity, tile_ids_path;
 
         }
@@ -11366,4 +11359,244 @@ smootherstep :: (x: float) -> float {
 steepstep :: (x: float) -> float {
     if x >= 0.5 return 1.0;
     return x;
+}
+
+// TODO: infer return type or bake it or whatever
+// TODO: would be cool to autogenerate these
+entity_get_by_id :: (entity_kind: EntityKind, id: s32) -> (found: bool, entity: *Entity)
+{
+    entity_id_to_index : Table(s32, s64);
+    if #complete entity_kind == {
+        case .Outpost;     entity_id_to_index = outpost_id_to_index;
+        case .Dwarf;       entity_id_to_index = dwarf_id_to_index;
+        case .Goblin;      entity_id_to_index = goblin_id_to_index;
+        case .Shaman;      entity_id_to_index = shaman_id_to_index;
+        case .SpiderQueen; entity_id_to_index = spider_queen_id_to_index;
+        case .Spider;      entity_id_to_index = spider_id_to_index;
+    }
+
+    found, index := table_find(*entity_id_to_index, id);
+
+    if !found return false, null;
+
+    entity := entity_get_by_index(entity_kind, index);
+    
+    return found, entity;
+}
+
+entity_get_by_index :: (entity_kind: EntityKind, index: s64) -> *Entity
+{
+    if #complete entity_kind == {
+        case .Outpost;     return *(outposts[index]);
+        case .Dwarf;       return *(dwarves[index]);
+        case .Goblin;      return *(goblins[index]);
+        case .Shaman;      return *(shamans[index]);
+        case .SpiderQueen; return *(spider_queens[index]);
+        case .Spider; return *(spiders[index]);
+    }
+}
+
+// TODO: would be cool to autogenerate these
+entity_get_kind_from_type :: (entity_type: Type) -> EntityKind
+{
+    if entity_type == {
+        case Outpost;     return .Outpost;
+        case Dwarf;       return .Dwarf;
+        case Goblin;      return .Goblin;
+        case Shaman;      return .Shaman;
+        case SpiderQueen; return .SpiderQueen;
+        case Spider;      return .Spider;
+        case;
+            assert_soft(false, "Missed entity type, probably");
+            return .Dwarf;
+    }
+}
+
+entity_direction_update :: (entity: *$T/interface Moveable) {
+    if entity.direction == .EAST then entity.is_facing_left = false;
+    if entity.direction == .WEST then entity.is_facing_left = true;
+}
+
+entity_kill_if_touching_liquid :: (entity_index: s64, $entity_type: Type) -> did_kill_entity: bool
+#modify { return uses_entity_with_as(cast(*Type_Info) entity_type); }
+{
+    entity_array   := entity_get_array(entity_type);
+    entity         := entity_array[entity_index];
+    entity_tile_id := entity_get_canonical_tile_id(entity);
+    entity_tile    := get_tile_by_id(entity_tile_id);
+
+    return entity_kill_if_touching_liquid(entity_index, entity_tile, entity_type);
+}
+
+entity_kill_if_touching_liquid :: (entity_index: s64, entity_tile: *Tile, $entity_type: Type) -> did_kill_entity: bool
+#modify { return uses_entity_with_as(cast(*Type_Info) entity_type); }
+{
+    if is_tile_liquid(entity_tile) {
+        entity_kill_by_index(entity_index, entity_type);
+        return true;
+    }
+    return false;
+}
+
+entity_set_direction_to_face_next_target :: (entity: *$T/interface Moveable) {
+    assert_soft(entity.tile_ids_on_path.count > 0, "Tried setting entity % direction to face next target, but entity has no target.\n", entity.id);
+
+    target_tile_id   := entity.tile_ids_on_path[0];
+    previous_tile_id := get_previous_tile_id(entity);
+
+    if      target_tile_id == previous_tile_id - xx context.world_rows entity.direction = .NORTH;
+    else if target_tile_id == previous_tile_id + xx context.world_rows entity.direction = .SOUTH;
+    else if target_tile_id == previous_tile_id + 1 entity.direction = .EAST;
+    else if target_tile_id == previous_tile_id - 1 entity.direction = .WEST;
+    else if target_tile_id != previous_tile_id assert(false);
+}
+
+entity_kill_by_index :: (entity_index: s64, $entity_type: Type) 
+#modify { return uses_entity_with_as(cast(*Type_Info) entity_type); }
+{
+    entity_kind := entity_get_kind_from_type(entity_type);
+    entity_array := entity_get_array(entity_type);
+    entity_id_to_index := entity_get_id_to_index(entity_type);
+
+    entity_being_swapped_id := entity_array[entity_array.count - 1].id;
+    entity_being_killed_id  := entity_array[entity_index].id;
+    entity_being_killed_pos := entity_array[entity_index].pos;
+
+     // Anything that has to happen before de-registering them.
+     if #complete entity_kind == {
+        case .Dwarf;
+            dwarf_being_kill := dwarves[entity_index];
+            // PERF: do this not terribly
+            //
+            // Remove dwarf any outpost assignment lists
+            if dwarf_being_kill.dwarf_type == .WARRIOR {
+                for *outpost: outposts {
+                    removed_count := array_unordered_remove_by_value(*outpost.dwarf_warrior_ids, entity_being_killed_id);
+                    if removed_count > 0 break;
+                }
+            }
+
+            particle_create_dwarf_death(entity_being_killed_pos);
+        case .Goblin;
+            particle_create_goblin_death(entity_being_killed_pos);
+        case .Outpost;
+            outpost_being_killed := outposts[entity_index];
+            if outpost_being_killed.is_home_base {
+                context.metagame.state = .GAME_OVER;
+            }
+        case .Shaman;
+            particle_create_shaman_death(entity_being_killed_pos);
+        case .SpiderQueen;
+            particle_create_spider_queen_death(entity_being_killed_pos);
+        case .Spider;
+            // TODO: particle_create_spider_death(entity_being_killed_pos);
+    }
+
+    if entity_being_swapped_id != entity_being_killed_id {
+        table_set(*entity_id_to_index, entity_being_swapped_id, entity_index);
+    }
+    table_remove(*entity_id_to_index, entity_being_killed_id);
+
+    array_unordered_remove_by_index(*entity_array, entity_index);
+}
+
+// TODO: couldn't I actually just know which entity type this was based off of
+// the id, since ids are unique across entity types?
+entity_kill_by_id :: (entity_id: s32, $entity_type: Type) 
+#modify { return uses_entity_with_as(cast(*Type_Info) entity_type); }
+{
+    entity_id_to_index := entity_get_id_to_index(entity_type);
+    
+    found, entity_index := table_find(*entity_id_to_index, entity_id);
+    assert(found);
+    entity_kill_by_index(entity_index, entity_type);
+}
+
+entity_get_array :: ($entity_type: Type) -> [..] entity_type 
+#modify { return uses_entity_with_as(cast(*Type_Info) entity_type); }
+{
+    #if entity_type == {
+        case Dwarf;       return dwarves;
+        case Goblin;      return goblins;
+        case Outpost;     return outposts;
+        case Shaman;      return shamans;
+        case SpiderQueen; return spider_queens;
+        case Spider;      return spiders;
+        case; #assert false, "Missing entity type, got %", entity_type;
+    }
+}
+
+entity_get_id_to_index :: ($entity_type: Type) -> Table(s32, s64)
+#modify { return uses_entity_with_as(cast(*Type_Info) entity_type); }
+{
+    entity_kind := entity_get_kind_from_type(entity_type);
+    if #complete entity_kind == {
+        case .Dwarf;       return dwarf_id_to_index;
+        case .Goblin;      return goblin_id_to_index;
+        case .Outpost;     return outpost_id_to_index;
+        case .Shaman;      return shaman_id_to_index;
+        case .SpiderQueen; return spider_queen_id_to_index;
+        case .Spider;      return spider_id_to_index;
+    }
+}
+
+entity_get_tile_id_to_entity :: ($entity_type: Type) -> *$R
+#modify
+{
+    // First, make sure we're dealing with an Entity.
+    if !uses_entity_with_as(cast(*Type_Info) entity_type) return false;
+
+    // Next, we need to construct and set the return type, namely:
+    //     Table(Key_Type = s32, Value_Type = *entity_type)
+    // However, if we just construct a return type R as that, we get:
+    //     Mismatching levels of indirection. Type wanted: Type; type given: *Type
+    // because Table takes a Type for its Value_Type, not a pointer to a Type.
+    //
+    // So, we need to create a Type that is literally a pointer to a type.
+    // However, if we try that:
+    //     PointerType: Type = *entity_type;
+    // we get the same issue:
+    //     Mismatching levels of indirection. Type wanted: Type; type given: *Type
+    // Because, in Jai a pointer to a Type isn't a Type!
+    //
+    // What to do? We _can_ type things as pointers to types, like in a struct or
+    // a function. Let's try that:
+    //     container_struct :: struct ($T: Type) { _: *T; } (T = entity_type);
+    // we get the error:
+    //     Cannot call a procedure that requires an auto-bake with a polymorph variable from a #modify directive,
+    //     since that variable is not constant at compile-time during the polymorph. (It does become constant
+    //     after the polymorph is done, which is how you usually think about it, but during the #modify, it is a
+    //     mutable variable!).
+    //     The declaration of argument 1 requires a value bake (it is declared with a $ before the identifier), but
+    //     this expression is not a bakeable literal (its type is Type).
+    // "that variable is not constant at compile-time during the polymorph". I believe this is what they mean by
+    // "[polymorph variables in the type slot and parameter auto-bakes] need to all be solved in one step". They
+    // simply aren't in a #modify directive.
+    //
+    // So, we need a way to _make_ that polymorph variable in the type slot constant at compile-time in this #modify.
+    // We can do that with #dynamic_specialize. It can be applied to a polymorphic struct, which
+    // tells the compiler "hey, treat my arguments as compile-time constants" (I think?). It returns a Type.
+    // We can then get the type of its _ member with get_type, and finally construct the return type of the
+    // function with that pointer type.
+
+    // Create a throwaway struct, whose only member will be typed as a pointer to T.
+    throwaway_struct_type: Type = #dynamic_specialize struct ($T: Type) { _: *T; } (T = entity_type);
+    // Get its type info so we can inspect its members.
+    info: *Type_Info_Struct = xx throwaway_struct_type;
+    // Get the Type of its _ member, which is our desired *T.
+    entity_type_ptr: Type = get_type(info.members[0].type);
+    // Create the return Type using that *T, forcibly baking it with #dynamic_specialize
+    R = #dynamic_specialize Table(Key_Type = s32, Value_Type = entity_type_ptr);
+    return true;
+}
+{
+    #if entity_type == {
+        case Dwarf;       return *tile_id_to_dwarf;
+        case Goblin;      return *tile_ids_to_goblins;
+        case Outpost;     return *tile_ids_to_outposts;
+        case Shaman;      return *tile_ids_to_shamans;
+        case SpiderQueen; return *tile_ids_to_spider_queens;
+        case Spider;      return *tile_ids_to_spiders;
+        case; #assert false, "Missing entity type, got %", entity_type;
+    }
 }

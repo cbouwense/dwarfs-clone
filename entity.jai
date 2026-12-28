@@ -138,7 +138,7 @@ entity_get_array :: ($entity_type: Type) -> [..] entity_type
         case Shaman;      return shamans;
         case SpiderQueen; return spider_queens;
         case Spider;      return spiders;
-        case; assert(false, "forgot entity type?");
+        case; #assert false, "Missing entity type, got %", entity_type;
     }
 }
 
@@ -156,8 +156,55 @@ entity_get_id_to_index :: ($entity_type: Type) -> Table(s32, s64)
     }
 }
 
-entity_get_tile_id_to_entity :: ($entity_type: Type) -> *Table(s32, entity_type)
-// #modify { return uses_entity_with_as(cast(*Type_Info) entity_type); }
+entity_get_tile_id_to_entity :: ($entity_type: Type) -> *$R
+#modify
+{
+    // First, make sure we're dealing with an Entity.
+    if !uses_entity_with_as(cast(*Type_Info) entity_type) return false;
+
+    // Next, we need to construct and set the return type, namely:
+    //     Table(Key_Type = s32, Value_Type = *entity_type)
+    // However, if we just construct a return type R as that, we get:
+    //     Mismatching levels of indirection. Type wanted: Type; type given: *Type
+    // because Table takes a Type for its Value_Type, not a pointer to a Type.
+    //
+    // So, we need to create a Type that is literally a pointer to a type.
+    // However, if we try that:
+    //     PointerType: Type = *entity_type;
+    // we get the same issue:
+    //     Mismatching levels of indirection. Type wanted: Type; type given: *Type
+    // Because, in Jai a pointer to a Type isn't a Type!
+    //
+    // What to do? We _can_ type things as pointers to types, like in a struct or
+    // a function. Let's try that:
+    //     container_struct :: struct ($T: Type) { _: *T; } (T = entity_type);
+    // we get the error:
+    //     Cannot call a procedure that requires an auto-bake with a polymorph variable from a #modify directive,
+    //     since that variable is not constant at compile-time during the polymorph. (It does become constant
+    //     after the polymorph is done, which is how you usually think about it, but during the #modify, it is a
+    //     mutable variable!).
+    //     The declaration of argument 1 requires a value bake (it is declared with a $ before the identifier), but
+    //     this expression is not a bakeable literal (its type is Type).
+    // "that variable is not constant at compile-time during the polymorph". I believe this is what they mean by
+    // "[polymorph variables in the type slot and parameter auto-bakes] need to all be solved in one step". They
+    // simply aren't in a #modify directive.
+    //
+    // So, we need a way to _make_ that polymorph variable in the type slot constant at compile-time in this #modify.
+    // We can do that with #dynamic_specialize. It can be applied to a polymorphic struct, which
+    // tells the compiler "hey, treat my arguments as compile-time constants" (I think?). It returns a Type.
+    // We can then get the type of its _ member with get_type, and finally construct the return type of the
+    // function with that pointer type.
+
+    // Create a throwaway struct, whose only member will be typed as a pointer to T.
+    throwaway_struct_type: Type = #dynamic_specialize struct ($T: Type) { _: *T; } (T = entity_type);
+    // Get its type info so we can inspect its members.
+    info: *Type_Info_Struct = xx throwaway_struct_type;
+    // Get the Type of its _ member, which is our desired *T.
+    entity_type_ptr: Type = get_type(info.members[0].type);
+    // Create the return Type using that *T, forcibly baking it with #dynamic_specialize
+    R = #dynamic_specialize Table(Key_Type = s32, Value_Type = entity_type_ptr);
+    return true;
+}
 {
     #if entity_type == {
         case Dwarf;       return *tile_id_to_dwarf;
@@ -166,6 +213,6 @@ entity_get_tile_id_to_entity :: ($entity_type: Type) -> *Table(s32, entity_type)
         case Shaman;      return *tile_ids_to_shamans;
         case SpiderQueen; return *tile_ids_to_spider_queens;
         case Spider;      return *tile_ids_to_spiders;
-        case; #assert false, "Supply a pointer to an entity";
+        case; #assert false, "Missing entity type, got %", entity_type;
     }
 }
