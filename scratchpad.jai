@@ -1,12 +1,32 @@
-#import "Basic";
-#import "Print_Vars";
+Entity :: struct {
+    id: s32;
+    type: Type;
+}
 
-main :: () {
-    TEN :: 10;
-    for row: 0..TEN {
-        for col: 0..TEN {
-            id := (col % TEN) + (row * TEN);
-            print_vars(id);
-        }
+Dwarf :: struct {
+    #as using entity: Entity;
+    type = Dwarf;
+}
+
+Goblin :: struct {
+    #as using entity: Entity;
+    type = Goblin;
+}
+
+id_to_dwarf  : Table(s32, *Dwarf);
+id_to_goblin : Table(s32, *Goblin);
+
+get_entity_table :: ($entity_type: Type) -> *Table(s32, entity_type) {
+    #if entity_type == {
+        case Dwarf;  return id_to_dwarf; 
+        case Goblin; return id_to_goblin; 
     }
 }
+
+main :: () {
+
+}
+
+#import "Basic";
+#import "Print_Vars";
+#import "Hash_Table";

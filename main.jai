@@ -17,6 +17,7 @@ Math :: #import "Math";
 #load "raylib-utils.jai";
 #load "controls.jai";
 #load "sprites.jai";
+#load "entity.jai";
 
 window_width  := 1600;
 window_height := 800;
@@ -1269,10 +1270,7 @@ main :: () {
 
 // Functions
 
-entity_direction_update :: (entity: *$T/interface Moveable) {
-    if entity.direction == .EAST then entity.is_facing_left = false;
-    if entity.direction == .WEST then entity.is_facing_left = true;
-}
+
 
 dwarf_tile_ids_to_target_set :: (dwarf: *Dwarf, tile_ids_to_target: [] s32) -> bool {
     assert(tile_ids_to_target.count > 0);
@@ -1288,7 +1286,7 @@ dwarf_tile_ids_to_target_set :: (dwarf: *Dwarf, tile_ids_to_target: [] s32) -> b
     array_reset(*dwarf.tile_ids_on_path);
     array_copy(*dwarf.tile_ids_on_path, tile_ids_to_target);
     table_set(*tile_id_to_dwarf, tile_ids_to_target[0], dwarf);
-    set_entity_direction_to_face_next_target(dwarf);
+    entity_set_direction_to_face_next_target(dwarf);
     return true;
 }
 
@@ -1304,7 +1302,7 @@ dwarf_tile_set :: (dwarf: *Dwarf, tile_id: s32) -> able_to_move_there: bool {
     array_reset(*dwarf.tile_ids_on_path);
     array_add(*dwarf.tile_ids_on_path, tile_id);
     table_set(*tile_id_to_dwarf, tile_id, dwarf);
-    set_entity_direction_to_face_next_target(dwarf);
+    entity_set_direction_to_face_next_target(dwarf);
     return true;
 }
 
@@ -2626,7 +2624,7 @@ update_and_draw_frame_round :: () {
                                         // Look for more treasure
                                         found, _, tile_ids_to_new_treasure := detect_tile_within_radius(dwarf_tile_id, 10, is_tile_treasure, true, dwarf.id);
                                         if found {
-                                            set_entity_direction_to_face_next_target(dwarf);
+                                            entity_set_direction_to_face_next_target(dwarf);
                                             dwarf_tile_ids_to_target_set(dwarf, tile_ids_to_new_treasure);
 
                                             dwarf_transition_state(dwarf, .DECIDING);
@@ -2666,6 +2664,7 @@ update_and_draw_frame_round :: () {
                                             
                                             if detected {
                                                 if detected_goblin {
+                                                    print("detected goblin!\n");
                                                     dwarf.entity_id_attacking = goblin.id;
                                                     dwarf.direction = direction_of_goblin;
                                                 }
@@ -3098,6 +3097,7 @@ update_and_draw_frame_round :: () {
                                         detected, _, tile_ids_path := find_line_of_sight_entity(goblin_tile_id, Dwarf, GOBLIN_LINE_OF_SIGHT_TILE_COUNT);
 
                                         if detected {
+                                            print_vars("detected!\n");
                                             set_tile_ids_on_path(goblin, *tile_ids_path);
                                             is_goblin_done_deciding = true;
                                         }
@@ -3211,8 +3211,8 @@ update_and_draw_frame_round :: () {
                                         assert_soft(goblin.entity_id_attacking == entity.id, "Goblin % thinks he's attacking entity % but really found entity %", goblin.id, goblin.entity_id_attacking, entity.id);
 
                                         // Turn the goblin sprite to face whatever way it should be
-                                        if goblin.is_facing_left  && entity.pos.x > goblin_tile.pos.x then goblin.is_facing_left = false;
-                                        if !goblin.is_facing_left && entity.pos.x < goblin_tile.pos.x then goblin.is_facing_left = true;
+                                        // if goblin.is_facing_left  && entity.pos.x > goblin_tile.pos.x then goblin.is_facing_left = false;
+                                        // if !goblin.is_facing_left && entity.pos.x < goblin_tile.pos.x then goblin.is_facing_left = true;
 
                                         stop_trying_to_attack := false;
                                         // If attacking a dwarf, make sure it's still in reach
@@ -7962,7 +7962,7 @@ try_to_set_goblin_random_new_target :: (goblin: *Goblin) -> SetDwarfRandomNewTar
     // TODO: extract
     array_reset(*goblin.tile_ids_on_path);
     array_add(*goblin.tile_ids_on_path, new_target_tile_id);
-    set_goblin_direction_to_face_next_target(goblin);
+    entity_set_direction_to_face_next_target(goblin);
 
     return .DIRECTION_FOUND;
 }
@@ -7977,22 +7977,8 @@ can_entity_make_progress :: (entity: *$T/interface Moveable) -> bool {
     return is_tile_id_walkable_for_entity(target_tile_id, entity_tile_id);
 }
 
-// TODO: DRY
-set_goblin_direction_to_face_next_target :: (goblin: *Goblin) {
-    assert(goblin.tile_ids_on_path.count > 0);
-    target_tile_id := goblin.tile_ids_on_path[0];
-    goblin_tile_id  := get_tile_id_by_pos(goblin.pos);
-    assert(target_tile_id != goblin_tile_id, "goblin is softlocked trying to get it the id it's already on, I think.");
-
-    if      target_tile_id == goblin_tile_id - xx context.world_rows goblin.direction = .NORTH;
-    else if target_tile_id == goblin_tile_id + xx context.world_rows goblin.direction = .SOUTH;
-    else if target_tile_id == goblin_tile_id + 1          goblin.direction = .EAST;
-    else if target_tile_id == goblin_tile_id - 1          goblin.direction = .WEST;
-    else assert(false);
-}
-
-detect_neighbor :: (tile_id: s32, $T: Type) -> neighbor_detected: bool, entity: *T, direction: Direction
-#modify { return uses_entity_with_as(cast(*Type_Info) T); }
+detect_neighbor :: (tile_id: s32, $entity_type: Type) -> neighbor_detected: bool, entity: *entity_type, direction: Direction
+#modify { return uses_entity_with_as(cast(*Type_Info) entity_type); }
 {
     for DIRECTIONS_COMPASS {
         dx := get_tile_direction_id_deltas(it)[0];
@@ -8000,17 +7986,17 @@ detect_neighbor :: (tile_id: s32, $T: Type) -> neighbor_detected: bool, entity: 
 
         neighbor_id := tile_id + dx + dy;
 
-        set_tile_ids_to_entity(T);
+        tile_id_to_entity := entity_get_tile_id_to_entity(entity_type);
 
-        found, entity := table_find(*tile_ids_to_entity, neighbor_id);
+        found, entity := table_find(*tile_id_to_entity, neighbor_id);
         if (found) return true, entity, it;
     }
 
     return false, null, .CENTER;
 }
 
-detect_neighbor_cardinal :: (tile_id: s32, $T: Type) -> neighbor_detected: bool, entity: *T, direction: Direction
-#modify { return uses_entity_with_as(cast(*Type_Info) T); }
+detect_neighbor_cardinal :: (tile_id: s32, $entity_type: Type) -> neighbor_detected: bool, entity: *entity_type, direction: Direction
+#modify { return uses_entity_with_as(cast(*Type_Info) entity_type); }
 {
     for DIRECTIONS_CARDINAL {
         dx := get_tile_direction_id_deltas(it)[0];
@@ -8018,9 +8004,9 @@ detect_neighbor_cardinal :: (tile_id: s32, $T: Type) -> neighbor_detected: bool,
 
         neighbor_id := tile_id + dx + dy;
 
-        set_tile_ids_to_entity(T);
+        tile_id_to_entity := entity_get_tile_id_to_entity(entity_type);
 
-        found, neighbor := table_find(*tile_ids_to_entity, neighbor_id);
+        found, neighbor := table_find(*tile_id_to_entity, neighbor_id);
         if (found) return true, neighbor, it;
     }
 
@@ -8085,18 +8071,7 @@ move_one_step_towards_its_next_target_cardinal :: (entity: *$T/interface Moveabl
     }
 }
 
-set_entity_direction_to_face_next_target :: (entity: *$T/interface Moveable) {
-    assert_soft(entity.tile_ids_on_path.count > 0, "Tried setting entity % direction to face next target, but entity has no target.\n", entity.id);
 
-    target_tile_id   := entity.tile_ids_on_path[0];
-    previous_tile_id := get_previous_tile_id(entity);
-
-    if      target_tile_id == previous_tile_id - xx context.world_rows entity.direction = .NORTH;
-    else if target_tile_id == previous_tile_id + xx context.world_rows entity.direction = .SOUTH;
-    else if target_tile_id == previous_tile_id + 1 entity.direction = .EAST;
-    else if target_tile_id == previous_tile_id - 1 entity.direction = .WEST;
-    else if target_tile_id != previous_tile_id assert(false);
-}
 
 PARTICLE_SIZE_IN_WORLD :: 14;
 PARTICLE_SIZE_IN_UI    :: 36;
@@ -9568,94 +9543,6 @@ kill_particle_by_id :: (particle_id: s32) {
     kill_particle_by_index(particle_index);
 }
 
-entity_kill_by_index :: (entity_index: s64, $T: Type) 
-#modify { return uses_entity_with_as(cast(*Type_Info) T); }
-{
-    entity_kind := entity_get_kind_from_type(T);
-    entity_array := entity_get_array(T);
-    entity_id_to_index := entity_get_id_to_index(T);
-
-    entity_being_swapped_id := entity_array[entity_array.count - 1].id;
-    entity_being_killed_id  := entity_array[entity_index].id;
-    entity_being_killed_pos := entity_array[entity_index].pos;
-
-     // Anything that has to happen before de-registering them.
-     if #complete entity_kind == {
-        case .Dwarf;
-            dwarf_being_kill := dwarves[entity_index];
-            // PERF: do this not terribly
-            //
-            // Remove dwarf any outpost assignment lists
-            if dwarf_being_kill.dwarf_type == .WARRIOR {
-                for *outpost: outposts {
-                    removed_count := array_unordered_remove_by_value(*outpost.dwarf_warrior_ids, entity_being_killed_id);
-                    if removed_count > 0 break;
-                }
-            }
-
-            particle_create_dwarf_death(entity_being_killed_pos);
-        case .Goblin;
-            particle_create_goblin_death(entity_being_killed_pos);
-        case .Outpost;
-            outpost_being_killed := outposts[entity_index];
-            if outpost_being_killed.is_home_base {
-                context.metagame.state = .GAME_OVER;
-            }
-        case .Shaman;
-            particle_create_shaman_death(entity_being_killed_pos);
-        case .SpiderQueen;
-            particle_create_spider_queen_death(entity_being_killed_pos);
-        case .Spider;
-            // TODO: particle_create_spider_death(entity_being_killed_pos);
-    }
-
-    if entity_being_swapped_id != entity_being_killed_id {
-        table_set(*entity_id_to_index, entity_being_swapped_id, entity_index);
-    }
-    table_remove(*entity_id_to_index, entity_being_killed_id);
-
-    array_unordered_remove_by_index(*entity_array, entity_index);
-}
-
-// TODO: couldn't I actually just know which entity type this was based off of
-// the id, since ids are unique across entity types?
-entity_kill_by_id :: (entity_id: s32, $T: Type) 
-#modify { return uses_entity_with_as(cast(*Type_Info) T); }
-{
-    entity_id_to_index := entity_get_id_to_index(T);
-
-    found, entity_index := table_find(*entity_id_to_index, entity_id);
-    assert(found);
-    entity_kill_by_index(entity_index, T);
-}
-
-entity_get_array :: ($entity_type: Type) -> [..] entity_type
-{
-    #if entity_type == {
-        case Dwarf;       return dwarves;
-        case Goblin;      return goblins;
-        case Outpost;     return outposts;
-        case Shaman;      return shamans;
-        case SpiderQueen; return spider_queens;
-        case Spider;      return spiders;
-        case; assert(false, "forgot entity type?");
-    }
-}
-
-entity_get_id_to_index :: ($T: Type) -> Table(s32, s64)
-#modify { return uses_entity_with_as(cast(*Type_Info) T); }
-{
-    entity_kind := entity_get_kind_from_type(T);
-    if #complete entity_kind == {
-        case .Dwarf;       return dwarf_id_to_index;
-        case .Goblin;      return goblin_id_to_index;
-        case .Outpost;     return outpost_id_to_index;
-        case .Shaman;      return shaman_id_to_index;
-        case .SpiderQueen; return spider_queen_id_to_index;
-        case .Spider;      return spider_id_to_index;
-    }
-}
-
 get_neighbor_tile_id_by_direction :: (tile_id: s32, direction: Direction) -> s32 {
     dx := get_tile_direction_id_deltas(direction)[0];
     dy := get_tile_direction_id_deltas(direction)[1];
@@ -10843,7 +10730,7 @@ detect_entity_within_radius :: (
     came_from_map : Table(s32, s32);
     came_from_map.allocator = temp;
 
-    set_tile_ids_to_entity(T);
+    tile_id_to_entity := entity_get_tile_id_to_entity(T);
 
     array_add(*ids_to_process, .{starting_tile_id, 0});
     table_set(*came_from_map, starting_tile_id, -1); 
@@ -10859,7 +10746,7 @@ detect_entity_within_radius :: (
         if !is_tile_fully_mined(id) continue;
         if tile_must_be_walkable && !is_tile_id_walkable_for_entity(id, entity_id_doing_the_searching) continue;
 
-        detected, entity := table_find(*tile_ids_to_entity, id);
+        detected, entity := table_find(*tile_id_to_entity, id);
         if detected {
             path: [..] s32;
             path.allocator = temp;
@@ -10906,9 +10793,9 @@ find_cardinal_neighbor_entity :: (tile_id: s32, $T: Type) -> found_entity: bool,
     for DIRECTIONS_CARDINAL {
         neighbor_id := get_neighbor_tile_id_by_direction(tile_id, it);
 
-        set_tile_ids_to_entity(T);
+        tile_id_to_entity := entity_get_tile_id_to_entity(T);
         
-        neighbor_has_entity, entity := table_find(*tile_ids_to_entity, neighbor_id);
+        neighbor_has_entity, entity := table_find(*tile_id_to_entity, neighbor_id);
         if neighbor_has_entity return true, entity, it;
     }
 
@@ -10929,9 +10816,9 @@ find_line_of_sight_entity :: (tile_id: s32, $T: Type, line_of_sight_tile_count: 
             neighbor_id := tile_id + (distance_multiplier * dx) + (distance_multiplier * dy);
             array_add(*tile_ids_path, xx neighbor_id);
 
-            set_tile_ids_to_entity(T);
+            tile_id_to_entity := entity_get_tile_id_to_entity(T);
 
-            neighbor_has_entity, entity := table_find(*tile_ids_to_entity, xx neighbor_id);
+            neighbor_has_entity, entity := table_find(*tile_id_to_entity, xx neighbor_id);
             if neighbor_has_entity return true, entity, tile_ids_path;
 
         }
@@ -11479,82 +11366,4 @@ smootherstep :: (x: float) -> float {
 steepstep :: (x: float) -> float {
     if x >= 0.5 return 1.0;
     return x;
-}
-
-set_tile_ids_to_entity :: (T: Type) #expand
-// #modify { return uses_entity_with_as(cast(*Type_Info) T, Entity); }
-{
-    `tile_ids_to_entity : Table(s32, *T);
-    #if      T == Dwarf       `tile_ids_to_entity = tile_id_to_dwarf;
-    else #if T == Goblin      `tile_ids_to_entity = tile_ids_to_goblins;
-    else #if T == Outpost     `tile_ids_to_entity = tile_ids_to_outposts;
-    else #if T == Shaman      `tile_ids_to_entity = tile_ids_to_shamans;
-    else #if T == SpiderQueen `tile_ids_to_entity = tile_ids_to_spider_queens;
-    else #if T == Spider      `tile_ids_to_entity = tile_ids_to_spiders;
-    else assert(false); // TODO: what if we didn't need this somehow
-}
-
-// TODO: I kinda don't like this
-set_entity_id_to_index :: ($T: Type) #expand
-#modify { return uses_entity_with_as(cast(*Type_Info) T); }
-{
-    `entity_id_to_index : Table(s32, s64);
-    #if      T == Dwarf       `entity_id_to_index = dwarf_id_to_index;
-    else #if T == Goblin      `entity_id_to_index = goblin_id_to_index;
-    else #if T == Outpost     `entity_id_to_index = outpost_id_to_index;
-    else #if T == Shaman      `entity_id_to_index = shaman_id_to_index;
-    else #if T == SpiderQueen `entity_id_to_index = spider_queen_id_to_index;
-    else #if T == Spider      `entity_id_to_index = spider_id_to_index;
-    else assert(false); // TODO: what if we didn't need this somehow
-}
-
-// TODO: would be cool to autogenerate these
-entity_get_kind_from_type :: (entity_type: Type) -> EntityKind
-{
-    if entity_type == {
-        case Outpost;     return .Outpost;
-        case Dwarf;       return .Dwarf;
-        case Goblin;      return .Goblin;
-        case Shaman;      return .Shaman;
-        case SpiderQueen; return .SpiderQueen;
-        case Spider; return .Spider;
-        case;
-            assert_soft(false, "Missed entity type, probably");
-            return .Dwarf;
-    }
-}
-
-// TODO: infer return type or bake it or whatever
-// TODO: would be cool to autogenerate these
-entity_get_by_id :: (entity_kind: EntityKind, id: s32) -> (found: bool, entity: *Entity)
-{
-    entity_id_to_index : Table(s32, s64);
-    if #complete entity_kind == {
-        case .Outpost;     entity_id_to_index = outpost_id_to_index;
-        case .Dwarf;       entity_id_to_index = dwarf_id_to_index;
-        case .Goblin;      entity_id_to_index = goblin_id_to_index;
-        case .Shaman;      entity_id_to_index = shaman_id_to_index;
-        case .SpiderQueen; entity_id_to_index = spider_queen_id_to_index;
-        case .Spider;      entity_id_to_index = spider_id_to_index;
-    }
-
-    found, index := table_find(*entity_id_to_index, id);
-
-    if !found return false, null;
-
-    entity := entity_get_by_index(entity_kind, index);
-    
-    return found, entity;
-}
-
-entity_get_by_index :: (entity_kind: EntityKind, index: s64) -> *Entity
-{
-    if #complete entity_kind == {
-        case .Outpost;     return *(outposts[index]);
-        case .Dwarf;       return *(dwarves[index]);
-        case .Goblin;      return *(goblins[index]);
-        case .Shaman;      return *(shamans[index]);
-        case .SpiderQueen; return *(spider_queens[index]);
-        case .Spider; return *(spiders[index]);
-    }
 }
