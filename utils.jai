@@ -194,7 +194,28 @@ assert_soft :: (condition: bool, format_string: string = "", args: .. Any) #expa
     }
 }
 
-uses_entity_with_as :: (ti: *Type_Info, $as_struct: Type) -> bool #compile_time {
+uses_entity_with_as :: (ti: *Type_Info) -> bool #compile_time {
+    // print("checking that % uses entity with AS\n", ti.*);
+    if ti.type != .STRUCT return false;
+
+    type_info_struct := cast(*Type_Info_Struct) ti;
+    // print_vars(type_info_struct.*);
+    for type_info_struct.members {
+        // print_vars(it.flags);
+        if !(it.flags & .AS) continue;
+        // print_vars(it.type.type);
+        if it.type.type != .STRUCT continue;
+        member_type_info_struct := cast(*Type_Info_Struct) it.type;
+        // print_vars(member_type_info_struct.*);
+        if member_type_info_struct.name != "Entity" continue;
+
+        return true;
+    }
+
+    return false;
+}
+
+uses_base_struct_with_as :: (ti: *Type_Info, $as_struct: Type) -> bool #compile_time {
     if ti.type != .STRUCT return false;
 
     type_info_struct := cast(*Type_Info_Struct) ti;
@@ -242,7 +263,7 @@ generate_kind_enum_from_base_struct :: ($ base_struct: Type) -> string #compile_
     table_type_infos := get_type_table();
 
     for ti: table_type_infos {
-        if uses_entity_with_as(ti, base_struct) {
+        if uses_base_struct_with_as(ti, base_struct) {
             type_info_struct := cast(*Type_Info_Struct) ti;
             array_add(*entity_subclasses, type_info_struct.name);
         }
