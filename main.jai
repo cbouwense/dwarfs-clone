@@ -184,6 +184,8 @@ SPIDER_ANIMATION_ATTACK_SIDE_FRAME_COUNT       :: 4;
 SPIDER_ANIMATION_ATTACK_SIDE_FRAME_DURATION_MS :: 100;
 SPIDER_ANIMATION_ATTACK_SIDE_FRAME_ACTION      :: 24;
 
+SPIDER_MOVE_SPEED :: 50;
+SPIDER_LINE_OF_SIGHT_TILE_COUNT :: 15;
 SPIDER_ATTACK_COOLDOWN_MS :: 2000;
 SPIDER_ATTACK_DAMAGE_PER_SWING :: 25;
 SPIDER_HIT_CHANCE :: 0.80; // TODO: will have to be based on level
@@ -1045,7 +1047,9 @@ Spider :: struct {
     using anim: Animated;
     
     state : SpiderState;
+    // TODO: attacker interface?
     attack_cooldown_ms : s32;
+    entity_id_attacking : s32;
 }
 
 // EntityKind :: 
@@ -3130,11 +3134,11 @@ update_and_draw_frame_round :: () {
                                 }
 
                                 if goblin.state == .DECIDING {
-                                    if can_entity_make_progress(goblin) {
+                                    if entity_can_make_progress(goblin) {
                                         goblin.direction = get_direction_of_cardinal_neighbor(goblin_tile_id, goblin.tile_ids_on_path[0]);
                                         goblin_transition_state(goblin, .MOVING);
                                     } else {
-                                        result := try_to_set_goblin_random_new_target(goblin);
+                                        result := entity_try_to_set_random_new_target(goblin);
                                         if result == .DIRECTION_FOUND {
                                             goblin.direction = get_direction_of_cardinal_neighbor(goblin_tile_id, goblin.tile_ids_on_path[0]);
                                             goblin_transition_state(goblin, .MOVING);
@@ -3233,8 +3237,6 @@ update_and_draw_frame_round :: () {
                                             swing_connected := rng <= GOBLIN_HIT_CHANCE;
 
                                             if swing_connected {
-                                                tarentity_get_canonical_tile_id := entity_get_canonical_tile_id(entity);
-
                                                 entity_center := Vector2.{
                                                     entity.pos.x + TILEMAP_GENERAL_WORLD_WIDTH  * 0.5,
                                                     entity.pos.y + TILEMAP_GENERAL_WORLD_HEIGHT * 0.5,
@@ -3511,8 +3513,6 @@ update_and_draw_frame_round :: () {
                                     swing_connected := rng <= SHAMAN_HIT_CHANCE;
 
                                     if swing_connected {
-                                        tarentity_get_canonical_tile_id := entity_get_canonical_tile_id(dwarf_to_damage_1);
-
                                         // TODO: damage particles
 
                                         dwarf_to_damage_1.hp -= SHAMAN_ATTACK_DAMAGE_PER_SWING;
@@ -3534,8 +3534,6 @@ update_and_draw_frame_round :: () {
                                     swing_connected := rng <= SHAMAN_HIT_CHANCE;
 
                                     if swing_connected {
-                                        tarentity_get_canonical_tile_id := entity_get_canonical_tile_id(dwarf_to_damage_2);
-
                                         entity_center := Vector2.{
                                             dwarf_to_damage_2.pos.x + TILEMAP_GENERAL_WORLD_WIDTH  * 0.5,
                                             dwarf_to_damage_2.pos.y + TILEMAP_GENERAL_WORLD_HEIGHT * 0.5,
@@ -3716,214 +3714,194 @@ update_and_draw_frame_round :: () {
                         entity_direction_update(spider);
 
                         if !is_spider_done_updating {
-                            // if #complete goblin.state == {
-                            //     case .DECIDING;
-                            //         is_goblin_done_deciding := false;
-                            //         goblin_can_remain_undecided := false;
+                            if #complete spider.state == {
+                                case .DECIDING;
+                                    spider_can_remain_undecided := false;
+                                    
+                                    // TODO: this fucking sucks, fix this
+                                    detected := false;
+                                    dwarf_ptr: *Dwarf;
+                                    dwarf: Dwarf;
+                                    outpost_ptr: *Outpost;
+                                    outpost: Outpost;
+                                    direction_of_dwarf: Direction;
+                                    tile_ids_path: [] s32;
 
-                            //         assert_soft(xx Vector2Equals(goblin.pos, goblin_tile.pos), "Goblin % was not precisely on its tile while deciding what to do next.", goblin.id);
+                                    // If there are any cardinal neighbor dwarves, turn and attack them.
+                                    detected, dwarf_ptr, direction_of_dwarf = find_cardinal_neighbor_entity(spider_tile_id, Dwarf);
+                                    if detected {
+                                        spider.direction = direction_of_dwarf;
+                                        spider_transition_state(spider, .ATTACKING);
+                                        spider.entity_id_attacking = dwarf_ptr.id;
+                                        break;
+                                    }
 
-                            //         // If there are any cardinal neighbor dwarves, turn and attack them.
-                            //         if !is_goblin_done_deciding {
-                            //             detected, dwarf, direction_of_dwarf := find_cardinal_neighbor_entity(goblin_tile_id, Dwarf);
-                            //             if detected {
-                            //                 goblin.direction = direction_of_dwarf;
-                            //                 goblin_transition_state(goblin, .ATTACKING);
-                            //                 goblin.entity_id_attacking = dwarf.id;
+                                    // If there are any cardinal neighbor outposts, turn and fight them.
+                                    detected, outpost_ptr = find_cardinal_neighbor_entity(spider_tile_id, Outpost);
+                                    if detected {
+                                        spider_transition_state(spider, .ATTACKING);
+                                        spider.entity_id_attacking = outpost_ptr.id;
+                                        break;
+                                    }
 
-                            //                 is_goblin_done_deciding = true;
-                            //             }
-                            //         }
+                                    // If there are any dwarves within line of sight, move towards the tile they're spotted on.
+                                    detected, _, tile_ids_path = find_line_of_sight_entity(spider_tile_id, Dwarf, SPIDER_LINE_OF_SIGHT_TILE_COUNT);
+                                    if detected {
+                                        set_tile_ids_on_path(spider, *tile_ids_path);
+                                        break;
+                                    }
 
-                            //         // If there are any cardinal neighbor outposts, turn and fight them.
-                            //         if !is_goblin_done_deciding {
-                            //             detected, outpost := find_cardinal_neighbor_entity(goblin_tile_id, Outpost);
+                                    // If there are any dwarves within 3 tiles, move towards them.
+                                    detected, dwarf, tile_ids_path = detect_entity_within_radius(Dwarf, spider_tile_id, 3, true, spider.id);
+                                    if detected {
+                                        if spider_tile_id != get_tile_id_by_pos(dwarf.pos) {
+                                            set_tile_ids_on_path(spider, *tile_ids_path);
+                                        }
+                                        break;
+                                    }
 
-                            //             if detected {
-                            //                 // TODO: set goblin direction
-                            //                 goblin_transition_state(goblin, .ATTACKING);
-                            //                 goblin.entity_id_attacking = outpost.id;
+                                    // If there are any outposts within line of sight, move towards the tile they're spotted on.
+                                    detected, _, tile_ids_path = find_line_of_sight_entity(spider_tile_id, Outpost, SPIDER_LINE_OF_SIGHT_TILE_COUNT);
+                                    if detected {
+                                        set_tile_ids_on_path(spider, *tile_ids_path);
+                                        break;
+                                    }
 
-                            //                 is_goblin_done_deciding = true;
-                            //             }
-                            //         }
+                                    // If there are any outposts within 10 tiles, move towards them.
+                                    detected, outpost, tile_ids_path = detect_entity_within_radius(Outpost, spider_tile_id, 10, true, spider.id);
+                                    if detected {
+                                        if spider_tile_id != get_tile_id_by_pos(outpost.pos) {
+                                            set_tile_ids_on_path(spider, *tile_ids_path);
+                                        }
+                                        break;
+                                    }
 
-                            //         // If there are any dwarves within line of sight, move towards the tile they're spotted on.
-                            //         if !is_goblin_done_deciding {
-                            //             detected, _, tile_ids_path := find_line_of_sight_entity(goblin_tile_id, Dwarf, GOBLIN_LINE_OF_SIGHT_TILE_COUNT);
+                                    if entity_can_make_progress(spider) {
+                                        spider_transition_state(spider, .MOVING);
+                                    } else {
+                                        result := entity_try_to_set_random_new_target(spider);
+                                        if result == .DIRECTION_FOUND {
+                                            spider_transition_state(spider, .MOVING);
+                                        } else {
+                                            spider_can_remain_undecided = true;
+                                        }
+                                    }
 
-                            //             if detected {
-                            //                 set_tile_ids_on_path(goblin, *tile_ids_path);
-                            //                 is_goblin_done_deciding = true;
-                            //             }
-                            //         }
+                                    assert_soft(spider.state != .DECIDING || spider_can_remain_undecided, "Spider % got to end of DECIDING state without making a decision\n", spider.id);
 
-                            //         // If there are any dwarves within 3 tiles, move towards them.
-                            //         if !is_goblin_done_deciding {
-                            //             detected, dwarf, tile_ids_path := detect_entity_within_radius(Dwarf, goblin_tile_id, 3, true, goblin.id);
+                                case .MOVING;
+                                    assert_soft(spider.tile_ids_on_path.count > 0, "Spider % was moving somewhere but has no target\n", spider.id);
 
-                            //             if detected {
-                            //                 if goblin_tile_id != get_tile_id_by_pos(dwarf.pos) {
-                            //                     set_tile_ids_on_path(goblin, *tile_ids_path);
-                            //                 }
-                            //                 is_goblin_done_deciding = true;
-                            //             }
-                            //         }
+                                    target_tile_id  := spider.tile_ids_on_path[0];
+                                    target_tile_pos := get_tile_pos_by_id(target_tile_id);
 
-                            //         // If there are any outposts within line of sight, move towards the tile they're spotted on.
-                            //         if !is_goblin_done_deciding {
-                            //             detected, _, tile_ids_path := find_line_of_sight_entity(goblin_tile_id, Outpost, GOBLIN_LINE_OF_SIGHT_TILE_COUNT);
-                                        
-                            //             if detected {
-                            //                 set_tile_ids_on_path(goblin, *tile_ids_path);
-                            //                 is_goblin_done_deciding = true;
-                            //             }
-                            //         }
+                                    tile_id_next_in_spider_path := spider.tile_ids_on_path[0];
 
-                            //         // If there are any outposts within 10 tiles, move towards them.
-                            //         if !is_goblin_done_deciding {
-                            //             detected, outpost, tile_ids_path := detect_entity_within_radius(Outpost, goblin_tile_id, 10, true, goblin.id);
+                                    spider_pretty_much_reached_target := values_are_close(spider.pos, target_tile_pos, 1);
+                                    if spider_pretty_much_reached_target {
+                                        // Teleport spider to the target tile to remove any floating point weirdness.
+                                        spider.pos = target_tile_pos;
 
-                            //             if detected {
-                            //                 if goblin_tile_id != get_tile_id_by_pos(outpost.pos) {
-                            //                     set_tile_ids_on_path(goblin, *tile_ids_path);
-                            //                 }
-                            //                 is_goblin_done_deciding = true;
-                            //             }
-                            //         }
+                                        // Remove the target from the tile ids on path
+                                        // PERF: These would be a lot faster if we just stored the paths backwards so we didn't
+                                        // need to do an ordered remove here.
+                                        array_ordered_remove_by_index(*spider.tile_ids_on_path, 0);
 
-                            //         if goblin.state == .DECIDING {
-                            //             if can_entity_make_progress(goblin) {
-                            //                 goblin.direction = get_direction_of_cardinal_neighbor(goblin_tile_id, goblin.tile_ids_on_path[0]);
-                            //                 goblin_transition_state(goblin, .MOVING);
-                            //             } else {
-                            //                 result := try_to_set_goblin_random_new_target(goblin);
-                            //                 if result == .DIRECTION_FOUND {
-                            //                     goblin.direction = get_direction_of_cardinal_neighbor(goblin_tile_id, goblin.tile_ids_on_path[0]);
-                            //                     goblin_transition_state(goblin, .MOVING);
-                            //                 } else {
-                            //                     goblin_can_remain_undecided = true;
-                            //                 }
-                            //             }
-                            //         }
+                                        // Figure out what to do next
+                                        spider_transition_state(spider, .DECIDING);
+                                    } else {
+                                        move_one_step_towards_its_next_target_cardinal(spider, SPIDER_MOVE_SPEED);
+                                    }
 
-                            //         assert_soft(goblin.state != .DECIDING || goblin_can_remain_undecided, "Goblin % got to end of DECIDING state without making a decision\n", goblin.id);
+                                case .ATTACKING;
+                                    assert_soft(spider.entity_id_attacking > 0, "Spider % is in attack state but has no target\n", spider.id);
 
-                            //     case .MOVING;
-                            //         assert_soft(goblin.tile_ids_on_path.count > 0, "Goblin % was moving somewhere but has no target\n", goblin.id);
+                                    // TODO: this blows, fix this!!!!!!!!!!!!!
+                                    //
+                                    // Make sure the entity is still alive, it's possible that other spiders have killed it this frame.
+                                    found: bool;
+                                    entity_index: s64;
+                                    entity: *Entity;
+                                    is_dwarf := false; // TODO: fix this!!!!!!!!!!!!!!!
 
-                            //         target_tile_id  := goblin.tile_ids_on_path[0];
-                            //         target_tile_pos := get_tile_pos_by_id(target_tile_id);
+                                    found, entity_index = table_find(*dwarf_id_to_index, spider.entity_id_attacking);
+                                    if found {
+                                        is_dwarf = true;
+                                        entity = *dwarves[entity_index];
+                                    } else {
+                                        found, entity_index = table_find(*outpost_id_to_index, spider.entity_id_attacking);
+                                        if found {
+                                            entity = *outposts[entity_index];
 
-                            //         tile_id_next_in_goblin_path := goblin.tile_ids_on_path[0];
+                                            // If this spider is attacking the home base
+                                            if entity_index == 0 && context.game_state.home_base_under_attack_cooldown_ms <= 0 {
+                                                create_alert(.HOME_BASE_UNDER_ATTACK, entity.pos);
+                                                context.game_state.home_base_under_attack_cooldown_ms = HOME_BASE_UNDER_ATTACK_COOLDOWN_MS;
+                                            }
+                                            // TODO: create alert for generic outpost under attack?
+                                        }
+                                    }
 
-                            //         goblin_pretty_much_reached_target := values_are_close(goblin.pos, target_tile_pos, 1);
-                            //         if goblin_pretty_much_reached_target {
-                            //             // Teleport goblin to the target tile to remove any floating point weirdness.
-                            //             goblin.pos = target_tile_pos;
+                                    if found {
+                                        assert_soft(spider.entity_id_attacking == entity.id, "Spider % thinks he's attacking entity % but really found entity %", spider.id, spider.entity_id_attacking, entity.id);
 
-                            //             // Remove the target from the tile ids on path
-                            //             // PERF: These would be a lot faster if we just stored the paths backwards so we didn't
-                            //             // need to do an ordered remove here.
-                            //             array_ordered_remove_by_index(*goblin.tile_ids_on_path, 0);
+                                        // Turn the spider sprite to face whatever way it should be
+                                        if spider.is_facing_left  && entity.pos.x > spider_tile.pos.x then spider.is_facing_left = false;
+                                        if !spider.is_facing_left && entity.pos.x < spider_tile.pos.x then spider.is_facing_left = true;
 
-                            //             // Figure out what to do next
-                            //             goblin_transition_state(goblin, .DECIDING);
-                            //         } else {
-                            //             move_one_step_towards_its_next_target_cardinal(goblin, GOBLIN_MOVE_SPEED);
-                            //         }
+                                        stop_trying_to_attack := false;
+                                        // If attacking a dwarf, make sure it's still in reach
+                                        if is_dwarf {
+                                            detected, dwarf, direction := find_cardinal_neighbor_entity(spider_tile_id, Dwarf);
 
-                            //     case .ATTACKING;
-                            //         assert_soft(goblin.entity_id_attacking > 0, "Goblin % is in attack state but has no target\n", goblin.id);
+                                            if !detected {
+                                                spider_transition_state(spider, .DECIDING);
+                                                spider.entity_id_attacking = 0;
+                                                stop_trying_to_attack = true;
+                                            }
+                                        }
 
-                            //         // TODO: this blows, fix this!!!!!!!!!!!!!
-                            //         //
-                            //         // Make sure the entity is still alive, it's possible that other goblins have killed it this frame.
-                            //         found: bool;
-                            //         entity_index: s64;
-                            //         entity: *Entity;
-                            //         is_dwarf := false; // TODO: fix this!!!!!!!!!!!!!!!
+                                        if !stop_trying_to_attack {
+                                            // TODO: probably want a function for this
+                                            anim_index   : s64 = xx SpiderAnimation.ATTACK_SIDE;
+                                            action_frame := SPIDER_ANIMATION_ATTACK_SIDE_FRAME_ACTION;
 
-                            //         found, entity_index = table_find(*dwarf_id_to_index, goblin.entity_id_attacking);
-                            //         if found {
-                            //             is_dwarf = true;
-                            //             entity = *dwarves[entity_index];
-                            //         } else {
-                            //             found, entity_index = table_find(*outpost_id_to_index, goblin.entity_id_attacking);
-                            //             if found {
-                            //                 entity = *outposts[entity_index];
+                                            frame := sprite_animation_get_current_frame(spider.animations[anim_index]);
 
-                            //                 // If this goblin is attacking the home base
-                            //                 if entity_index == 0 && context.game_state.home_base_under_attack_cooldown_ms <= 0 {
-                            //                     create_alert(.HOME_BASE_UNDER_ATTACK, entity.pos);
-                            //                     context.game_state.home_base_under_attack_cooldown_ms = HOME_BASE_UNDER_ATTACK_COOLDOWN_MS;
-                            //                 }
-                            //                 // TODO: create alert for generic outpost under attack?
-                            //             }
-                            //         }
+                                            if frame == action_frame && !spider.did_anim_action {
+                                                spider.did_anim_action = true;
 
-                            //         if found {
-                            //             assert_soft(goblin.entity_id_attacking == entity.id, "Goblin % thinks he's attacking entity % but really found entity %", goblin.id, goblin.entity_id_attacking, entity.id);
+                                                // Hit check
+                                                rng := random_get_within_range(0, 1);
+                                                swing_connected := rng <= SPIDER_HIT_CHANCE;
 
-                            //             // Turn the goblin sprite to face whatever way it should be
-                            //             if goblin.is_facing_left  && entity.pos.x > goblin_tile.pos.x then goblin.is_facing_left = false;
-                            //             if !goblin.is_facing_left && entity.pos.x < goblin_tile.pos.x then goblin.is_facing_left = true;
+                                                if swing_connected {
+                                                    entity_center := Vector2.{
+                                                        entity.pos.x + TILEMAP_GENERAL_WORLD_WIDTH  * 0.5,
+                                                        entity.pos.y + TILEMAP_GENERAL_WORLD_HEIGHT * 0.5,
+                                                    };
+                                                    particle_create_damage(entity_center, SPIDER_ATTACK_DAMAGE_PER_SWING, spider.direction);
 
-                            //             stop_trying_to_attack := false;
-                            //             // If attacking a dwarf, make sure it's still in reach
-                            //             if is_dwarf {
-                            //                 detected, dwarf, direction := find_cardinal_neighbor_entity(goblin_tile_id, Dwarf);
+                                                    entity.hp -= SPIDER_ATTACK_DAMAGE_PER_SWING;
 
-                            //                 if !detected {
-                            //                     goblin_transition_state(goblin, .DECIDING);
-                            //                     goblin.entity_id_attacking = 0;
-                            //                     stop_trying_to_attack = true;
-                            //                 }
-                            //             }
+                                                    if entity.hp <= 0 {
+                                                        if is_dwarf entity_kill_by_id(entity.id, Dwarf);
+                                                        else        entity_kill_by_id(entity.id, Outpost);
 
-                            //             if !stop_trying_to_attack {
-                            //                 // TODO: probably want a function for this
-                            //                 anim_index   : s64 = xx GoblinAnimation.ATTACK;
-                            //                 action_frame := GOBLIN_ANIMATION_ATTACK_FRAME_ACTION;
-
-                            //                 frame := sprite_animation_get_current_frame(goblin.animations[anim_index]);
-
-                            //                 if frame == action_frame && !goblin.did_anim_action {
-                            //                     goblin.did_anim_action = true;
-
-                            //                     // Hit check
-                            //                     rng := random_get_within_range(0, 1);
-                            //                     swing_connected := rng <= GOBLIN_HIT_CHANCE;
-
-                            //                     if swing_connected {
-                            //                         tarentity_get_canonical_tile_id := entity_get_canonical_tile_id(entity);
-
-                            //                         entity_center := Vector2.{
-                            //                             entity.pos.x + TILEMAP_GENERAL_WORLD_WIDTH  * 0.5,
-                            //                             entity.pos.y + TILEMAP_GENERAL_WORLD_HEIGHT * 0.5,
-                            //                         };
-                            //                         particle_create_damage(entity_center, GOBLIN_ATTACK_DAMAGE_PER_SWING, goblin.direction);
-
-                            //                         entity.hp -= GOBLIN_ATTACK_DAMAGE_PER_SWING;
-
-                            //                         if entity.hp <= 0 {
-                            //                             if is_dwarf kill_dwarf_by_id(entity.id);
-                            //                             else        kill_outpost_by_id(entity.id);
-
-                            //                             goblin_transition_state(goblin, .DECIDING);
-                            //                             goblin.entity_id_attacking = 0;
-                            //                         }
-                            //                     } else {
-                            //                         particle_create_miss_text(Vector2.{ entity.pos.x, entity.pos.y + TILEMAP_GENERAL_WORLD_HEIGHT * 0.5 });
-                            //                     }
-                            //                 }
-                            //             }
-                            //         } else {
-                            //             goblin_transition_state(goblin, .DECIDING);
-                            //             goblin.entity_id_attacking = 0;
-                            //         }
-                            //     case .IDLE;
-                            // }
+                                                        spider_transition_state(spider, .DECIDING);
+                                                        spider.entity_id_attacking = 0;
+                                                    }
+                                                } else {
+                                                    particle_create_miss_text(Vector2.{ entity.pos.x, entity.pos.y + TILEMAP_GENERAL_WORLD_HEIGHT * 0.5 });
+                                                }
+                                            }
+                                        }
+                                    } else {
+                                        spider_transition_state(spider, .DECIDING);
+                                        spider.entity_id_attacking = 0;
+                                    }
+                                case .IDLE;
+                            }
                         }
 
                         // Update timers
@@ -7268,27 +7246,20 @@ get_previous_tile_id :: (entity: Goblin) -> s32 {
     return -1;
 }
 
-get_previous_tile_id :: (entity: Dwarf) -> s32 {
+get_previous_tile_id :: (entity: *$T/interface Moveable) -> s32 {
     assert_soft(entity.tile_ids_on_path.count > 0, "Tried getting entity %'s previous tile id, but entity wasn't even going anywhere\n", entity.id);
 
-    if #complete entity.state == {
-        case .MINING;    #through;
-        case .IDLE;      #through;
-        case .DECIDING;  #through;
-        case .FIRED_BY_CANNON;  #through;
-        case .ATTACKING; return get_tile_id_by_pos(entity.pos);
-
-        case .MOVING;
-            for DIRECTIONS_CARDINAL {
-                if entity.direction == it {
-                    opposite_direction := opposite_cardinal_direction(it);
-                    return get_neighbor_tile_id_by_direction(entity.tile_ids_on_path.data[0], opposite_direction);
-                }
-            }
+    entity_center  := get_rect_center(get_world_rect_from_pos(entity.pos));
+    entity_tile_id := get_tile_id_by_pos(entity_center);
+    entity_tile    := get_tile_by_id(entity_tile_id);
+    
+    if entity.pos.x == entity_tile.pos.x && entity.pos.y == entity_tile.pos.y {
+        return entity_tile_id;
+    } else {
+        // NOTE: I don't even know if this assertion makes sense here tbh
+        assert(entity.tile_ids_on_path.count > 0, "Expected at least one tile id on path, but found none");
+        return entity.tile_ids_on_path[0];
     }
-
-    assert_soft(false, "Tried getting entity %'s previous tile id but didn't find shit\n", entity.id);
-    return -1;
 }
 
 // TODO: use this everywhere
@@ -7759,19 +7730,19 @@ try_to_set_dwarf_random_new_target :: (dwarf: *Dwarf, force: bool) -> SetDwarfRa
     // Enumerate the different directions the dwarf can go
     is_north_valid := ifx can_target_unmined_tiles
         then is_tile_id_walkable_or_mineable_for_entity(get_neighbor_tile_id_by_direction(dwarf_tile_id_current, .NORTH), dwarf.id)
-        else             is_tile_id_walkable_for_entity(get_neighbor_tile_id_by_direction(dwarf_tile_id_current, .NORTH), dwarf.id);
+        else is_tile_id_walkable_for_entity(get_neighbor_tile_id_by_direction(dwarf_tile_id_current, .NORTH), dwarf.id);
 
     is_south_valid := ifx can_target_unmined_tiles
         then is_tile_id_walkable_or_mineable_for_entity(get_neighbor_tile_id_by_direction(dwarf_tile_id_current, .SOUTH), dwarf.id)
-        else             is_tile_id_walkable_for_entity(get_neighbor_tile_id_by_direction(dwarf_tile_id_current, .SOUTH), dwarf.id);
+        else is_tile_id_walkable_for_entity(get_neighbor_tile_id_by_direction(dwarf_tile_id_current, .SOUTH), dwarf.id);
 
     is_east_valid  := ifx can_target_unmined_tiles
         then is_tile_id_walkable_or_mineable_for_entity(get_neighbor_tile_id_by_direction(dwarf_tile_id_current, .EAST), dwarf.id)
-        else             is_tile_id_walkable_for_entity(get_neighbor_tile_id_by_direction(dwarf_tile_id_current, .EAST), dwarf.id);
+        else is_tile_id_walkable_for_entity(get_neighbor_tile_id_by_direction(dwarf_tile_id_current, .EAST), dwarf.id);
 
     is_west_valid  := ifx can_target_unmined_tiles
         then is_tile_id_walkable_or_mineable_for_entity(get_neighbor_tile_id_by_direction(dwarf_tile_id_current, .WEST), dwarf.id)
-        else             is_tile_id_walkable_for_entity(get_neighbor_tile_id_by_direction(dwarf_tile_id_current, .WEST), dwarf.id);
+        else is_tile_id_walkable_for_entity(get_neighbor_tile_id_by_direction(dwarf_tile_id_current, .WEST), dwarf.id);
 
     if !is_north_valid && !is_south_valid && !is_east_valid && !is_west_valid return .NO_DIRECTION_FOUND;
 
@@ -7871,23 +7842,25 @@ try_to_set_dwarf_target_to_one_block_in_the_direction_its_facing :: (dwarf: *Dwa
     return .DIRECTION_FOUND;
 }
 
-try_to_set_goblin_random_new_target :: (goblin: *Goblin) -> SetDwarfRandomNewTargetReturnStatus {
-    goblin_tile_id_current := get_tile_id_by_pos(goblin.pos);
+entity_try_to_set_random_new_target :: (entity: *$T/interface Moveable) -> SetDwarfRandomNewTargetReturnStatus
+#modify { return uses_entity_with_as(cast(*Type_Info) T); }
+{
+    entity_tile_id_current := get_tile_id_by_pos(entity.pos);
 
     // Enumerate the different directions the goblin can go
-    is_north_valid := is_tile_id_walkable_for_entity(get_neighbor_tile_id_by_direction(goblin_tile_id_current, .NORTH), goblin.id);
-    is_south_valid := is_tile_id_walkable_for_entity(get_neighbor_tile_id_by_direction(goblin_tile_id_current, .SOUTH), goblin.id);
-    is_east_valid  := is_tile_id_walkable_for_entity(get_neighbor_tile_id_by_direction(goblin_tile_id_current, .EAST),  goblin.id);
-    is_west_valid  := is_tile_id_walkable_for_entity(get_neighbor_tile_id_by_direction(goblin_tile_id_current, .WEST),  goblin.id);
+    is_north_valid := is_tile_id_walkable_for_entity(get_neighbor_tile_id_by_direction(entity_tile_id_current, .NORTH), entity.id);
+    is_south_valid := is_tile_id_walkable_for_entity(get_neighbor_tile_id_by_direction(entity_tile_id_current, .SOUTH), entity.id);
+    is_east_valid  := is_tile_id_walkable_for_entity(get_neighbor_tile_id_by_direction(entity_tile_id_current, .EAST),  entity.id);
+    is_west_valid  := is_tile_id_walkable_for_entity(get_neighbor_tile_id_by_direction(entity_tile_id_current, .WEST),  entity.id);
     if !is_north_valid && !is_south_valid && !is_east_valid && !is_west_valid return .NO_DIRECTION_FOUND;
 
-    new_direction := goblin.direction;
+    new_direction := entity.direction;
 
     change_direction_rng := random_get_within_range(0, 1);
     if change_direction_rng < 0.1 {
         go_left := change_direction_rng < 0.05;
 
-        if goblin.direction == .NORTH {
+        if entity.direction == .NORTH {
             if go_left {
                 if      is_west_valid  new_direction = .WEST;
                 else if is_east_valid  new_direction = .EAST;
@@ -7900,7 +7873,7 @@ try_to_set_goblin_random_new_target :: (goblin: *Goblin) -> SetDwarfRandomNewTar
                 else                   new_direction = .SOUTH;
             }
         }
-        else if goblin.direction == .SOUTH {
+        else if entity.direction == .SOUTH {
             if go_left {
                 if      is_east_valid  new_direction = .EAST;
                 else if is_west_valid  new_direction = .WEST;
@@ -7913,7 +7886,7 @@ try_to_set_goblin_random_new_target :: (goblin: *Goblin) -> SetDwarfRandomNewTar
                 else                   new_direction = .NORTH;
             }
         }
-        else if goblin.direction == .EAST  {
+        else if entity.direction == .EAST  {
             if go_left {
                 if      is_south_valid new_direction = .SOUTH;
                 else if is_north_valid new_direction = .NORTH;
@@ -7926,7 +7899,7 @@ try_to_set_goblin_random_new_target :: (goblin: *Goblin) -> SetDwarfRandomNewTar
                 else                   new_direction = .WEST;
             }
         }
-        else if goblin.direction == .WEST  {
+        else if entity.direction == .WEST  {
             if go_left {
                 if      is_south_valid new_direction = .SOUTH;
                 else if is_north_valid new_direction = .NORTH;
@@ -7941,8 +7914,8 @@ try_to_set_goblin_random_new_target :: (goblin: *Goblin) -> SetDwarfRandomNewTar
         }
         // TODO: #complete this somehow so we don't need this assert
         else {
-            print_vars(is_north_valid, is_south_valid, is_east_valid, is_west_valid, goblin.*);
-            assert_soft(false, "Expected at least one direction to be valid, but found none for goblin %\n", goblin.id);
+            print_vars(is_north_valid, is_south_valid, is_east_valid, is_west_valid, entity.*);
+            assert_soft(false, "Expected at least one direction to be valid, but found none for entity %\n", entity.id);
         }
 
     }
@@ -7952,19 +7925,19 @@ try_to_set_goblin_random_new_target :: (goblin: *Goblin) -> SetDwarfRandomNewTar
     if new_direction == .EAST &&  !is_east_valid  return .NO_DIRECTION_FOUND;
     if new_direction == .WEST &&  !is_west_valid  return .NO_DIRECTION_FOUND;
 
-    goblin.direction = new_direction;
-    goblin_tile_id := get_tile_id_by_pos(goblin.pos);
-    new_target_tile_id := get_neighbor_tile_id_by_direction(goblin_tile_id, new_direction);
+    entity.direction = new_direction;
+    entity_tile_id := get_tile_id_by_pos(entity.pos);
+    new_target_tile_id := get_neighbor_tile_id_by_direction(entity_tile_id, new_direction);
 
     // TODO: extract
-    array_reset(*goblin.tile_ids_on_path);
-    array_add(*goblin.tile_ids_on_path, new_target_tile_id);
-    entity_set_direction_to_face_next_target(goblin);
+    array_reset(*entity.tile_ids_on_path);
+    array_add(*entity.tile_ids_on_path, new_target_tile_id);
+    entity_set_direction_to_face_next_target(entity);
 
     return .DIRECTION_FOUND;
 }
 
-can_entity_make_progress :: (entity: *$T/interface Moveable) -> bool {
+entity_can_make_progress :: (entity: *$T/interface Moveable) -> bool {
     if entity.tile_ids_on_path.count == 0 return false;
 
     target_tile_id := entity.tile_ids_on_path[0];
@@ -8050,8 +8023,6 @@ move_one_step_towards_its_next_target_cardinal :: (entity: *$T/interface Moveabl
     target_pos := get_tile_pos_by_id(entity.tile_ids_on_path[0]);
     step_size  := cast(float) speed * context.dt_seconds;
 
-    // Since movement is strictly cardinal, we only need to change X *or* Y.
-    // (i.e. no vectors, no normalization, no square roots).
     if entity.pos.x < target_pos.x {
         entity.pos.x += step_size;
     } else if entity.pos.x > target_pos.x {
@@ -11444,11 +11415,11 @@ entity_set_direction_to_face_next_target :: (entity: *$T/interface Moveable) {
     target_tile_id   := entity.tile_ids_on_path[0];
     previous_tile_id := get_previous_tile_id(entity);
 
-    if      target_tile_id == previous_tile_id - xx context.world_rows entity.direction = .NORTH;
-    else if target_tile_id == previous_tile_id + xx context.world_rows entity.direction = .SOUTH;
-    else if target_tile_id == previous_tile_id + 1 entity.direction = .EAST;
-    else if target_tile_id == previous_tile_id - 1 entity.direction = .WEST;
-    else if target_tile_id != previous_tile_id assert(false);
+    if      target_tile_id == previous_tile_id - xx context.world_rows then entity.direction = .NORTH;
+    else if target_tile_id == previous_tile_id + xx context.world_rows then entity.direction = .SOUTH;
+    else if target_tile_id == previous_tile_id + 1 then entity.direction = .EAST;
+    else if target_tile_id == previous_tile_id - 1 then entity.direction = .WEST;
+    else if target_tile_id != previous_tile_id then assert(false);
 }
 
 entity_kill_by_index :: (entity_index: s64, $entity_type: Type) 
