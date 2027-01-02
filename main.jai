@@ -3048,10 +3048,6 @@ update_and_draw_frame_round :: () {
 
                 // Update goblins
                 update_goblins :: () {
-                    // goblin_index := goblins.count - 1;
-                    // while goblin_index >= 0 {
-                    //     defer goblin_index -= 1;
-                    //     goblin := *(goblins[goblin_index]);
                     for *goblin, goblin_index: goblins {
                         assert(goblin != null);
 
@@ -3067,8 +3063,6 @@ update_and_draw_frame_round :: () {
                                 is_goblin_done_deciding := false;
                                 goblin_can_remain_undecided := false;
 
-                                assert(goblin != null);
-                                assert_soft(goblin_tile != null);
                                 assert_soft(xx Vector2Equals(goblin.pos, goblin_tile.pos), "Goblin % was not precisely on its tile while deciding what to do next.", goblin.id);
 
                                 // If there are any cardinal neighbor dwarves, turn and attack them.
@@ -3212,10 +3206,6 @@ update_and_draw_frame_round :: () {
 
                                 if found {
                                     assert_soft(goblin.entity_id_attacking == entity.id, "Goblin % thinks he's attacking entity % but really found entity %", goblin.id, goblin.entity_id_attacking, entity.id);
-
-                                    // Turn the goblin sprite to face whatever way it should be
-                                    // if goblin.is_facing_left  && entity.pos.x > goblin_tile.pos.x then goblin.is_facing_left = false;
-                                    // if !goblin.is_facing_left && entity.pos.x < goblin_tile.pos.x then goblin.is_facing_left = true;
 
                                     stop_trying_to_attack := false;
                                     // If attacking a dwarf, make sure it's still in reach
@@ -6291,7 +6281,9 @@ get_dwarf_warriors_assigned_to_outpost_that_are_present_at_outpost :: (outpost: 
     return dwarf_warriors_present;
 }
 
-entity_get_canonical_tile_id :: (entity: *$T/Entity) -> s32 {
+entity_get_canonical_tile_id :: (entity: *$T) -> s32
+// #modify { return uses_entity_with_as(cast(*Type_Info) T); }
+{
     assert(entity != null);
     entity_kind := entity_get_kind_from_type(entity.type);
     if #complete entity_kind == {
@@ -11418,7 +11410,7 @@ entity_kill_if_touching_liquid :: (entity_index: s64, $entity_type: Type) -> did
 #modify { return uses_entity_with_as(cast(*Type_Info) entity_type); }
 {
     entity_array   := entity_get_array(entity_type);
-    entity         := *entity_array[entity_index];
+    entity         := *entity_array.data[entity_index];
     entity_tile_id := entity_get_canonical_tile_id(entity);
     entity_tile    := get_tile_by_id(entity_tile_id);
 
@@ -11455,12 +11447,12 @@ entity_kill_by_index :: (entity_index: s64, $entity_type: Type)
     entity_array := entity_get_array(entity_type);
     entity_id_to_index := entity_get_id_to_index(entity_type);
 
-    entity_being_swapped_id := entity_array[entity_array.count - 1].id;
-    entity_being_killed_id  := entity_array[entity_index].id;
-    entity_being_killed_pos := entity_array[entity_index].pos;
+    entity_being_swapped_id := entity_array.data[entity_array.count - 1].id;
+    entity_being_killed_id  := entity_array.data[entity_index].id;
+    entity_being_killed_pos := entity_array.data[entity_index].pos;
 
-     // Anything that has to happen before de-registering them.
-     if #complete entity_kind == {
+    // Anything that has to happen before de-registering them.
+    if #complete entity_kind == {
         case .Dwarf;
             dwarf_being_killed := dwarves[entity_index];
             // PERF: do this not terribly
@@ -11490,11 +11482,11 @@ entity_kill_by_index :: (entity_index: s64, $entity_type: Type)
     }
 
     if entity_being_swapped_id != entity_being_killed_id {
-        table_set(*entity_id_to_index, entity_being_swapped_id, entity_index);
+        table_set(entity_id_to_index, entity_being_swapped_id, entity_index);
     }
-    table_remove(*entity_id_to_index, entity_being_killed_id);
+    table_remove(entity_id_to_index, entity_being_killed_id);
 
-    array_unordered_remove_by_index(*entity_array, entity_index);
+    array_unordered_remove_by_index(entity_array, entity_index);
 }
 
 // TODO: couldn't I actually just know which entity type this was based off of
@@ -11504,36 +11496,36 @@ entity_kill_by_id :: (entity_id: s32, $entity_type: Type)
 {
     entity_id_to_index := entity_get_id_to_index(entity_type);
     
-    found, entity_index := table_find(*entity_id_to_index, entity_id);
+    found, entity_index := table_find(entity_id_to_index, entity_id);
     assert(found);
     entity_kill_by_index(entity_index, entity_type);
 }
 
-entity_get_array :: ($entity_type: Type) -> [..] entity_type 
+entity_get_array :: ($entity_type: Type) -> *[..] entity_type 
 #modify { return uses_entity_with_as(cast(*Type_Info) entity_type); }
 {
     #if entity_type == {
-        case Dwarf;       return dwarves;
-        case Goblin;      return goblins;
-        case Outpost;     return outposts;
-        case Shaman;      return shamans;
-        case SpiderQueen; return spider_queens;
-        case Spider;      return spiders;
+        case Dwarf;       return *dwarves;
+        case Goblin;      return *goblins;
+        case Outpost;     return *outposts;
+        case Shaman;      return *shamans;
+        case SpiderQueen; return *spider_queens;
+        case Spider;      return *spiders;
         case; #assert false, "Missing entity type, got %", entity_type;
     }
 }
 
-entity_get_id_to_index :: ($entity_type: Type) -> Table(s32, s64)
+entity_get_id_to_index :: ($entity_type: Type) -> *Table(s32, s64)
 #modify { return uses_entity_with_as(cast(*Type_Info) entity_type); }
 {
     entity_kind := entity_get_kind_from_type(entity_type);
     if #complete entity_kind == {
-        case .Dwarf;       return dwarf_id_to_index;
-        case .Goblin;      return goblin_id_to_index;
-        case .Outpost;     return outpost_id_to_index;
-        case .Shaman;      return shaman_id_to_index;
-        case .SpiderQueen; return spider_queen_id_to_index;
-        case .Spider;      return spider_id_to_index;
+        case .Dwarf;       return *dwarf_id_to_index;
+        case .Goblin;      return *goblin_id_to_index;
+        case .Outpost;     return *outpost_id_to_index;
+        case .Shaman;      return *shaman_id_to_index;
+        case .SpiderQueen; return *spider_queen_id_to_index;
+        case .Spider;      return *spider_id_to_index;
     }
 }
 
