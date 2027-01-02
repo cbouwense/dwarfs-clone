@@ -190,7 +190,7 @@ SPIDER_ATTACK_COOLDOWN_MS :: 2000;
 SPIDER_ATTACK_DAMAGE_PER_SWING :: 25;
 SPIDER_HIT_CHANCE :: 0.80; // TODO: will have to be based on level
 SPIDER_SPAWN_ENABLED :: true;
-SPIDER_STARTING_HP :: 300;
+SPIDER_STARTING_HP :: 75;
 
 GOBLIN_MOVE_SPEED :: 20;
 GOBLIN_ATTACK_COOLDOWN_MS :: 1000;
@@ -1089,7 +1089,6 @@ Particle :: struct {
     time_left_ms          : int;
     time_left_max         : int;
     entity_id_to_follow   : s32;
-    entity_kind_to_follow : EntityKind;
     entity_to_follow_pos_delta : Vector2;
     step_function         : #type (x: float) -> float;
     follow_mouse          : bool;
@@ -1309,7 +1308,7 @@ dwarf_tile_set :: (dwarf: *Dwarf, tile_id: s32) -> able_to_move_there: bool {
     return true;
 }
 
-spider_queen_attack :: (spider_queen: SpiderQueen) {
+spider_queen_attack :: (spider_queen: *SpiderQueen) {
     dwarves_to_damage: [..] *Dwarf;
     tile_ids_to_damage := spider_queen_get_tile_ids_to_damage(spider_queen, spider_queen.direction);
     for tile_id: tile_ids_to_damage {
@@ -1331,8 +1330,8 @@ spider_queen_attack :: (spider_queen: SpiderQueen) {
             if dwarf.hp <= 0 {
                 entity_kill_by_id(dwarf.id, Dwarf);
 
-                // TODO: summon spider queen summon
-                // spider_queen_transition_state(spider_queen, .SUMMONING);
+                // TODO: shouldn't this be DECIDING or something?
+                spider_queen_transition_state(spider_queen, .IDLE);
             }
         } else {
             particle_create_miss_text(Vector2.{ dwarf.pos.x, dwarf.pos.y + TILEMAP_GENERAL_WORLD_HEIGHT * 0.5 });
@@ -1340,7 +1339,7 @@ spider_queen_attack :: (spider_queen: SpiderQueen) {
     }
 }
 
-spider_queen_get_tile_ids_to_damage :: (spider_queen: SpiderQueen, direction: Direction) -> [..] s32 {
+spider_queen_get_tile_ids_to_damage :: (spider_queen: *SpiderQueen, direction: Direction) -> [..] s32 {
     assert_soft(direction_is_cardinal(direction), "Expected a cardinal direction, but got %", spider_queen.direction);
 
     spider_queen_tile_id := entity_get_canonical_tile_id(spider_queen);
@@ -2593,14 +2592,16 @@ update_and_draw_frame_round :: () {
                         dwarf_tile    := get_tile_by_id(dwarf_tile_id);
 
                         // Kill dwarf if touching liquid
-                        // if is_tile_liquid(dwarf_tile) {
-                        //     array_add(*dwarf_ids_to_kill_this_frame, dwarf.id);
-                        //     is_dwarf_done_updating = true;
-                        // }
+                        if is_tile_liquid(dwarf_tile) {
+                            array_add(*dwarf_ids_to_kill_this_frame, dwarf.id);
+                            is_dwarf_done_updating = true;
+                        }
+                        // TODO: get this working, I guess
+                        //
                         // NOTE: It's possible that we need to add the dwarf to the ids to kill this frame, not just
                         // kill them outright like entity_kill_if_touching liquid does. If shit is weird, check this
                         // out.
-                        if entity_kill_if_touching_liquid(dwarf_index, dwarf_tile, Dwarf) continue;
+                        // if entity_kill_if_touching_liquid(dwarf_index, dwarf_tile, Dwarf) continue;
 
                         entity_direction_update(dwarf);
 
@@ -2670,7 +2671,6 @@ update_and_draw_frame_round :: () {
                                         
                                         if detected {
                                             if detected_goblin {
-                                                print("detected goblin!\n");
                                                 dwarf.entity_id_attacking = goblin.id;
                                                 dwarf.direction = direction_of_goblin;
                                             }
@@ -2926,23 +2926,24 @@ update_and_draw_frame_round :: () {
                                 }
 
                             case .ATTACKING;
-                                // TODO: dry this up
-                                //
                                 // Make sure the entity is still alive, it's possible that other dwarves have killed it this frame.
-                                goblin_found, goblin_index := table_find(*goblin_id_to_index, dwarf.entity_id_attacking);
-                                shaman_found, shaman_index := table_find(*shaman_id_to_index, dwarf.entity_id_attacking);
-                                spider_queen_found, spider_queen_index := table_find(*spider_queen_id_to_index, dwarf.entity_id_attacking);
-                                spider_found, spider_index := table_find(*spider_id_to_index, dwarf.entity_id_attacking);
-                                found := goblin_found || shaman_found || spider_queen_found || spider_found;
+                                entity_exists, entity := entity_get_by_id(dwarf.entity_id_attacking);
+                                if entity_exists {
+                                    entity_is_something_dwarf_can_attack :: (entity: Entity) -> bool {
+                                        entity_kind := entity_get_kind_from_type(entity.type);
+                                        if #complete entity_kind == {
+                                            case .Dwarf; #through;
+                                            case .Outpost;
+                                                return false;
 
-                                if found {
-                                    // TODO: extract this
-                                    entity : *Entity;
-                                    if goblin_found then entity = cast(*Entity) *(goblins[goblin_index]);
-                                    else if shaman_found then entity = cast(*Entity) *(shamans[shaman_index]);
-                                    else if spider_queen_found then entity = cast(*Entity) *(spider_queens[spider_queen_index]);
-                                    else if spider_found then entity = cast(*Entity) *(spiders[spider_index]);
-                                    else assert_soft(false, "Dwarf % thought it detected an enemy, but actually didn't?", dwarf.id);
+                                            case .Goblin; #through;
+                                            case .Shaman; #through;
+                                            case .SpiderQueen; #through;
+                                            case .Spider;
+                                                return true;
+                                        }
+                                    }
+                                    assert(entity_is_something_dwarf_can_attack(entity));
 
                                     entity_canonical_tile_id := entity_get_canonical_tile_id(entity);
                                     entity_tile_ids := entity_get_tile_ids(entity);
@@ -2969,10 +2970,13 @@ update_and_draw_frame_round :: () {
 
                                                 if entity.hp <= 0 {
                                                     // TODO: probably some nice way of collapsing this
-                                                    if      goblin_found       then entity_kill_by_id(entity.id, Goblin);
-                                                    else if shaman_found       then entity_kill_by_id(entity.id, Shaman);
-                                                    else if spider_queen_found then entity_kill_by_id(entity.id, SpiderQueen);
-                                                    else if spider_found       then entity_kill_by_id(entity.id, Spider);
+                                                    if entity.type == {
+                                                        case Goblin;      entity_kill_by_id(entity.id, Goblin);
+                                                        case Shaman;      entity_kill_by_id(entity.id, Shaman);
+                                                        case SpiderQueen; entity_kill_by_id(entity.id, SpiderQueen);
+                                                        case Spider;      entity_kill_by_id(entity.id, Spider);
+                                                        case; assert(false, "Expected an entity type that a dwarf could attack, but got %\n", entity.type);
+                                                    }
                                                     dwarf_transition_state(dwarf, .DECIDING);
                                                 }
                                             } else {
@@ -3044,10 +3048,12 @@ update_and_draw_frame_round :: () {
 
                 // Update goblins
                 update_goblins :: () {
-                    goblin_index := goblins.count - 1;
-                    while goblin_index >= 0 {
-                        defer goblin_index -= 1;
-                        goblin := *(goblins[goblin_index]);
+                    // goblin_index := goblins.count - 1;
+                    // while goblin_index >= 0 {
+                    //     defer goblin_index -= 1;
+                    //     goblin := *(goblins[goblin_index]);
+                    for *goblin, goblin_index: goblins {
+                        assert(goblin != null);
 
                         goblin_tile_id := entity_get_canonical_tile_id(goblin);
                         goblin_tile    := get_tile_by_id(goblin_tile_id);
@@ -3061,6 +3067,8 @@ update_and_draw_frame_round :: () {
                                 is_goblin_done_deciding := false;
                                 goblin_can_remain_undecided := false;
 
+                                assert(goblin != null);
+                                assert_soft(goblin_tile != null);
                                 assert_soft(xx Vector2Equals(goblin.pos, goblin_tile.pos), "Goblin % was not precisely on its tile while deciding what to do next.", goblin.id);
 
                                 // If there are any cardinal neighbor dwarves, turn and attack them.
@@ -3093,7 +3101,6 @@ update_and_draw_frame_round :: () {
                                     detected, _, tile_ids_path := find_line_of_sight_entity(goblin_tile_id, Dwarf, GOBLIN_LINE_OF_SIGHT_TILE_COUNT);
 
                                     if detected {
-                                        print_vars("detected!\n");
                                         set_tile_ids_on_path(goblin, *tile_ids_path);
                                         is_goblin_done_deciding = true;
                                     }
@@ -3718,7 +3725,7 @@ update_and_draw_frame_round :: () {
                                 case .DECIDING;
                                     spider_can_remain_undecided := false;
                                     
-                                    // TODO: this fucking sucks, fix this
+                                    // TODO: having to declare these like this fucking sucks, fix this
                                     detected := false;
                                     dwarf_ptr: *Dwarf;
                                     dwarf: Dwarf;
@@ -3904,6 +3911,10 @@ update_and_draw_frame_round :: () {
                             }
                         }
 
+                        // TODO: could have some sort of `timers` member that could be added to entities
+                        // so we could have an entity_update_timers function that could just be generically
+                        // called to update all timers on an entity.
+                        //
                         // Update timers
                         if spider.attack_cooldown_ms > 0 then spider.attack_cooldown_ms -= xx (context.dt_seconds * 1000);
 
@@ -4067,12 +4078,12 @@ update_and_draw_frame_round :: () {
                         }
 
                         if particle.entity_id_to_follow > 0 {
-                            found, entity := entity_get_by_id(particle.entity_kind_to_follow, particle.entity_id_to_follow);
+                            found, entity := entity_get_by_id(particle.entity_id_to_follow);
                             if (found) {
                                 particle.position.x = entity.pos.x + particle.entity_to_follow_pos_delta.x;
                                 particle.position.y = entity.pos.y + particle.entity_to_follow_pos_delta.y;
                             } else {
-                                print("WARN: Particle % was trying to reference entity % (kind %) that it's supposed to follow, but didn't find it. Destroying particle.\n", particle.id, particle.entity_id_to_follow, particle.entity_kind_to_follow);
+                                print("WARN: Particle % was trying to reference entity % (kind %) that it's supposed to follow, but didn't find it. Destroying particle.\n", particle.id, particle.entity_id_to_follow);
                                 array_add(*particle_ids_to_kill_this_frame, particle.id);
                             }
                         }
@@ -4793,7 +4804,7 @@ update_and_draw_frame_round :: () {
 
                 // Draw spider queens
                 draw_spider_queens :: () {
-                    for spider_queen: spider_queens_to_draw_this_frame {
+                    for * spider_queen: spider_queens_to_draw_this_frame {
                         found := false;
                         for anim: spider_queen.animations {
                             if !anim.active continue;
@@ -5103,10 +5114,10 @@ update_and_draw_frame_round :: () {
         // Draw UI
         draw_ui :: () {
             // Draw warnings
-            for dwarf: dwarves {
+            for *dwarf: dwarves {
                 if dwarf.state == .FIRED_BY_CANNON continue;
                 // Draw warnings onscreen
-                draw_warnings_onscreen :: (dwarf: Dwarf) {
+                draw_warnings_onscreen :: (dwarf: *Dwarf) {
                     dwarf_tile_id := entity_get_canonical_tile_id(dwarf);
 
                     dest     := get_world_rect_from_pos(dwarf.pos);
@@ -5127,7 +5138,7 @@ update_and_draw_frame_round :: () {
                 draw_warnings_onscreen(dwarf);
 
                 // Draw warnings offscreen
-                draw_warnings_offscreen :: (dwarf: Dwarf) {
+                draw_warnings_offscreen :: (dwarf: *Dwarf) {
                     dwarf_center  := get_rect_center(get_world_rect_from_pos(dwarf.pos));
                     dwarf_tile_id := get_tile_id_by_pos(dwarf_center);
 
@@ -6268,7 +6279,7 @@ get_dwarf_warriors_assigned_to_outpost_that_are_present_at_outpost :: (outpost: 
     }
 
     for dwarf_id: outpost.dwarf_warrior_ids {
-        found, entity := entity_get_by_id(EntityKind.Dwarf, dwarf_id);
+        found, entity := entity_get_by_id(dwarf_id);
         assert_soft(found, "Expected to find dwarf warrior assigned to outpost");
         dwarf := cast(*Dwarf) entity;
 
@@ -6280,8 +6291,8 @@ get_dwarf_warriors_assigned_to_outpost_that_are_present_at_outpost :: (outpost: 
     return dwarf_warriors_present;
 }
 
-// TODO: some sort of way to know whether something is moveable, and just do it generically
-entity_get_canonical_tile_id :: (entity: Entity) -> s32 {
+entity_get_canonical_tile_id :: (entity: *$T/Entity) -> s32 {
+    assert(entity != null);
     entity_kind := entity_get_kind_from_type(entity.type);
     if #complete entity_kind == {
         case .Shaman;      #through;
@@ -6290,7 +6301,10 @@ entity_get_canonical_tile_id :: (entity: Entity) -> s32 {
             return get_tile_id_by_pos(entity.pos);
         
         case .Dwarf;
-            dwarf: Dwarf = cast(*Dwarf) *entity;
+            // TODO: it'd be cool to somehow infer without casting whether or not the entity
+            // had the .MOVING state. Either with some sort of composition of entity states
+            // (like, every Moveable has an EntityState.MOVING, or something?).
+            dwarf := cast(*Dwarf) entity;
             if dwarf.state == .MOVING {
                 return dwarf.tile_ids_on_path[0];
             } else {
@@ -6298,7 +6312,7 @@ entity_get_canonical_tile_id :: (entity: Entity) -> s32 {
             }
         
         case .Goblin;
-            goblin: Goblin = cast(*Goblin) *entity;
+            goblin := cast(*Goblin) entity;
             if goblin.state == .MOVING {
                 return goblin.tile_ids_on_path[0];
             } else {
@@ -6306,7 +6320,7 @@ entity_get_canonical_tile_id :: (entity: Entity) -> s32 {
             }
 
         case .Spider;
-            spider: Spider = cast(*Spider) *entity;
+            spider := cast(*Spider) entity;
             if spider.state == .MOVING {
                 return spider.tile_ids_on_path[0];
             } else {
@@ -6315,7 +6329,7 @@ entity_get_canonical_tile_id :: (entity: Entity) -> s32 {
     }
 }
 
-entity_get_tile_ids :: (entity: Entity) -> [..] s32 {
+entity_get_tile_ids :: (entity: *Entity) -> [..] s32 {
     entity_tile_ids: [..] s32;
     entity_kind := entity_get_kind_from_type(entity.type);
     canonical_tile_id := entity_get_canonical_tile_id(entity);
@@ -7989,7 +8003,7 @@ is_tile_id_neighbor_of_tile_id_cardinal :: (my_tile_id: s32, your_tile_id: s32) 
     );
 }
 
-is_entity_cardinal_neighbor_of_other_entity :: (entity_1: Entity, entity_2: Entity) -> bool {
+is_entity_cardinal_neighbor_of_other_entity :: (entity_1: *Entity, entity_2: *Entity) -> bool {
     entity_1_tile_ids := entity_get_tile_ids(entity_1);
     entity_2_tile_ids := entity_get_tile_ids(entity_2);
     for entity_1_tile_id: entity_1_tile_ids {
@@ -8000,23 +8014,6 @@ is_entity_cardinal_neighbor_of_other_entity :: (entity_1: Entity, entity_2: Enti
         }
     }
     return false;
-}
-
-taunt_dwarf :: (dwarf_id: s32, taunter_tile_id: s32) {
-    found, dwarf_index := table_find(*dwarf_id_to_index, dwarf_id);
-    assert(found);
-    
-    dwarf_tile_id := entity_get_canonical_tile_id(dwarves[dwarf_index]);
-    direction_to_face_taunter : Direction;
-    if      taunter_tile_id == dwarf_tile_id - xx context.world_rows direction_to_face_taunter = .NORTH;
-    else if taunter_tile_id == dwarf_tile_id + xx context.world_rows direction_to_face_taunter = .SOUTH;
-    else if taunter_tile_id == dwarf_tile_id + 1          direction_to_face_taunter = .EAST;
-    else if taunter_tile_id == dwarf_tile_id - 1          direction_to_face_taunter = .WEST;
-    else assert(false);
-
-    array_reset(*dwarves[dwarf_index].tile_ids_on_path);
-    dwarf_transition_state(*dwarves[dwarf_index], .ATTACKING);
-    dwarves[dwarf_index].direction = direction_to_face_taunter;
 }
 
 move_one_step_towards_its_next_target_cardinal :: (entity: *$T/interface Moveable, speed: int) {
@@ -8644,7 +8641,6 @@ particle_create_dwarf_aggro :: (pos: Vector2, dwarf_id: s32) -> Particle {
         time_left_max         = PARTICLE_DWARF_AGGRO_TIME_TO_LIVE_MS,
         sprites               = particle_sprites,
         entity_id_to_follow   = dwarf_id,
-        entity_kind_to_follow = .Dwarf,
         entity_to_follow_pos_delta = Vector2.{ TILEMAP_GENERAL_WORLD_WIDTH * 0.5, TILEMAP_GENERAL_WORLD_WIDTH * -0.25 },
     };
 
@@ -8676,7 +8672,6 @@ particle_create_dwarf_selected :: (pos: Vector2, dwarf_id: s32) -> Particle {
         auto_remove           = false,
         sprites               = particle_sprites,
         entity_id_to_follow   = dwarf_id,
-        entity_kind_to_follow = .Dwarf,
         entity_to_follow_pos_delta = Vector2.{ TILEMAP_GENERAL_WORLD_WIDTH * 0.5, TILEMAP_GENERAL_WORLD_WIDTH * -0.25 },
     };
 
@@ -11332,10 +11327,43 @@ steepstep :: (x: float) -> float {
     return x;
 }
 
-// TODO: infer return type or bake it or whatever
-// TODO: would be cool to autogenerate these
-entity_get_by_id :: (entity_kind: EntityKind, id: s32) -> (found: bool, entity: *Entity)
-{
+entity_get_kind_by_id :: (entity_id: s32) -> (found: bool, entity_kind: EntityKind) {
+    dwarf_found,        dwarf_index        := table_find(*dwarf_id_to_index,        entity_id);
+    goblin_found,       goblin_index       := table_find(*goblin_id_to_index,       entity_id);
+    outpost_found,      outpost_index      := table_find(*outpost_id_to_index,      entity_id);
+    shaman_found,       shaman_index       := table_find(*shaman_id_to_index,       entity_id);
+    spider_queen_found, spider_queen_index := table_find(*spider_queen_id_to_index, entity_id);
+    spider_found,       spider_index       := table_find(*spider_id_to_index,       entity_id);
+    
+    if (
+        !dwarf_found &&
+        !goblin_found &&
+        !outpost_found &&
+        !shaman_found &&
+        !spider_queen_found &&
+        !spider_found
+    ) return false, EntityKind.Dwarf;
+        
+    entity_id_to_index: Table(s32, s64);
+    if      dwarf_found        return true,  .Dwarf;
+    else if goblin_found       return true,  .Goblin;
+    else if outpost_found      return true,  .Outpost;
+    else if shaman_found       return true,  .Shaman;
+    else if spider_queen_found return true,  .SpiderQueen;
+    else if spider_found       return true,  .Spider;
+    else assert(false);        return false, .Dwarf;
+}
+
+entity_get_by_id :: (entity_id: s32) -> (found: bool, entity: *Entity) {
+    entity_found, entity_kind := entity_get_kind_by_id(entity_id);
+    assert(entity_found);
+
+    found, entity := entity_get_by_id(entity_id, entity_kind);
+    return found, entity;
+}
+
+// TODO: would be cool to autogenerate these or something
+entity_get_by_id :: (entity_id: s32, entity_kind: EntityKind) -> (found: bool, entity: *Entity) {
     entity_id_to_index : Table(s32, s64);
     if #complete entity_kind == {
         case .Outpost;     entity_id_to_index = outpost_id_to_index;
@@ -11346,13 +11374,11 @@ entity_get_by_id :: (entity_kind: EntityKind, id: s32) -> (found: bool, entity: 
         case .Spider;      entity_id_to_index = spider_id_to_index;
     }
 
-    found, index := table_find(*entity_id_to_index, id);
-
+    found, index := table_find(*entity_id_to_index, entity_id);
     if !found return false, null;
 
     entity := entity_get_by_index(entity_kind, index);
-    
-    return found, entity;
+    return true, entity;
 }
 
 entity_get_by_index :: (entity_kind: EntityKind, index: s64) -> *Entity
@@ -11363,7 +11389,7 @@ entity_get_by_index :: (entity_kind: EntityKind, index: s64) -> *Entity
         case .Goblin;      return *(goblins[index]);
         case .Shaman;      return *(shamans[index]);
         case .SpiderQueen; return *(spider_queens[index]);
-        case .Spider; return *(spiders[index]);
+        case .Spider;      return *(spiders[index]);
     }
 }
 
@@ -11392,7 +11418,7 @@ entity_kill_if_touching_liquid :: (entity_index: s64, $entity_type: Type) -> did
 #modify { return uses_entity_with_as(cast(*Type_Info) entity_type); }
 {
     entity_array   := entity_get_array(entity_type);
-    entity         := entity_array[entity_index];
+    entity         := *entity_array[entity_index];
     entity_tile_id := entity_get_canonical_tile_id(entity);
     entity_tile    := get_tile_by_id(entity_tile_id);
 
@@ -11436,11 +11462,11 @@ entity_kill_by_index :: (entity_index: s64, $entity_type: Type)
      // Anything that has to happen before de-registering them.
      if #complete entity_kind == {
         case .Dwarf;
-            dwarf_being_kill := dwarves[entity_index];
+            dwarf_being_killed := dwarves[entity_index];
             // PERF: do this not terribly
             //
             // Remove dwarf any outpost assignment lists
-            if dwarf_being_kill.dwarf_type == .WARRIOR {
+            if dwarf_being_killed.dwarf_type == .WARRIOR {
                 for *outpost: outposts {
                     removed_count := array_unordered_remove_by_value(*outpost.dwarf_warrior_ids, entity_being_killed_id);
                     if removed_count > 0 break;
